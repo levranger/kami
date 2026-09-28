@@ -12,7 +12,6 @@ import type { ValidationError } from "./lib/validation";
 import { trackMetaLead } from "@/lib/metaLeadTracking";
 
 import StickyCallButton from "./components/StickyCallButton";
-import LandingHero from "./components/LandingHero";
 import FunnelBrandHeader from "./components/FunnelBrandHeader";
 import ProgressIndicator from "./components/ProgressIndicator";
 import OfferReminder from "./components/OfferReminder";
@@ -25,7 +24,6 @@ import "./styles/booking.css";
 
 export default function LaserHairRemovalBookingFlow() {
   const state = useBookingState();
-  const [showFunnel, setShowFunnel] = useState(false);
   const [errors, setErrors] = useState<ValidationError[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -38,14 +36,15 @@ export default function LaserHairRemovalBookingFlow() {
   // funnel session and preserves them across refreshes.
   useAttributionTracking(state.attribution, state.setAttribution);
 
-  // Fire laser_landing_view exactly once on mount, before the CTA can be
-  // clicked. Reads the ad params straight from the URL since state.attribution
-  // is populated asynchronously by the effect above.
+  // Fire laser_landing_view and laser_booking_flow_started exactly once on
+  // mount — the landing pitch is skipped, so visitors land directly in the
+  // booking flow. Reads the ad params straight from the URL since
+  // state.attribution is populated asynchronously by the effect above.
   useEffect(() => {
     if (hasFiredLandingViewRef.current) return;
     hasFiredLandingViewRef.current = true;
     const params = new URLSearchParams(window.location.search);
-    laserAnalytics.trackLandingView({
+    const attribution = {
       gclid: params.get("gclid") || undefined,
       gbraid: params.get("gbraid") || undefined,
       wbraid: params.get("wbraid") || undefined,
@@ -54,18 +53,10 @@ export default function LaserHairRemovalBookingFlow() {
       utmCampaign: params.get("utm_campaign") || undefined,
       utmTerm: params.get("utm_term") || undefined,
       utmContent: params.get("utm_content") || undefined,
-    });
+    };
+    laserAnalytics.trackLandingView(attribution);
+    laserAnalytics.trackFlowStarted(attribution);
   }, []);
-
-  // "Redeem This Offer" on the landing page → straight into date selection.
-  const handleStartBooking = useCallback(() => {
-    setShowFunnel(true);
-    laserAnalytics.trackOfferRedeemClicked(state.attribution);
-    laserAnalytics.trackFlowStarted(state.attribution);
-    setTimeout(() => {
-      funnelRef.current?.scrollIntoView({ behavior: "smooth" });
-    }, 100);
-  }, [state.attribution]);
 
   const handleSubmit = useCallback(async () => {
     if (submitInFlightRef.current) return;
@@ -164,72 +155,67 @@ export default function LaserHairRemovalBookingFlow() {
 
   // Keep the floating call pill off the Contact step so it can never overlap
   // the consent text or the primary CTA on small screens.
-  const showCallButton = !showFunnel || state.currentStep === 1;
+  const showCallButton = state.currentStep === 1;
 
   return (
     <div className="min-h-screen bg-white">
-      {/* Landing hero — for traffic that hasn't started the funnel yet */}
-      {!showFunnel && <LandingHero onStartBooking={handleStartBooking} />}
+      {showCallButton && <StickyCallButton liftForStickyFooter />}
 
-      {showCallButton && <StickyCallButton liftForStickyFooter={showFunnel} />}
+      <div ref={funnelRef} className="pb-24">
+        <div className="max-w-2xl mx-auto px-4 py-8">
+          <FunnelBrandHeader />
 
-      {showFunnel && (
-        <div ref={funnelRef} className="pb-24">
-          <div className="max-w-2xl mx-auto px-4 py-8">
-            <FunnelBrandHeader />
-
-            <div className="mb-8">
-              <ProgressIndicator currentStep={state.currentStep} />
-            </div>
-
-            {submitError && (
-              <div role="alert" aria-live="assertive" className="mb-6 p-4 bg-red-50 border border-red-200 rounded-sm">
-                <p className="font-inter text-sm text-red-600">{submitError}</p>
-                <button
-                  onClick={handleSubmit}
-                  className="font-inter text-sm text-gold hover:text-gold-dark mt-2 underline"
-                >
-                  Try again
-                </button>
-              </div>
-            )}
-
-            <div className="step-enter step-enter-active">
-              {state.currentStep === 1 && (
-                <>
-                  <OfferReminder />
-                  <DateTimeSelector
-                    selectedDate={state.selectedDate}
-                    selectedTime={state.selectedTime}
-                    onDateChange={state.setSelectedDate}
-                    onTimeChange={state.setSelectedTime}
-                    errors={errors.filter((e) => e.field === "date" || e.field === "time").map((e) => e.message)}
-                  />
-                </>
-              )}
-
-              {state.currentStep === 2 && (
-                <ContactForm
-                  contactInfo={state.contactInfo}
-                  marketingConsent={state.marketingConsent}
-                  onContactChange={state.setContactInfo}
-                  onMarketingConsentChange={state.setMarketingConsent}
-                  errors={errors}
-                />
-              )}
-            </div>
+          <div className="mb-8">
+            <ProgressIndicator currentStep={state.currentStep} />
           </div>
 
-          <MobileStickyFooter
-            ctaLabel={ctaLabel}
-            onClick={handleNext}
-            disabled={isSubmitting || nextDisabled}
-            loading={isSubmitting}
-            showBack={state.currentStep > 1}
-            onBack={handleBack}
-          />
+          {submitError && (
+            <div role="alert" aria-live="assertive" className="mb-6 p-4 bg-red-50 border border-red-200 rounded-sm">
+              <p className="font-inter text-sm text-red-600">{submitError}</p>
+              <button
+                onClick={handleSubmit}
+                className="font-inter text-sm text-gold hover:text-gold-dark mt-2 underline"
+              >
+                Try again
+              </button>
+            </div>
+          )}
+
+          <div className="step-enter step-enter-active">
+            {state.currentStep === 1 && (
+              <>
+                <OfferReminder />
+                <DateTimeSelector
+                  selectedDate={state.selectedDate}
+                  selectedTime={state.selectedTime}
+                  onDateChange={state.setSelectedDate}
+                  onTimeChange={state.setSelectedTime}
+                  errors={errors.filter((e) => e.field === "date" || e.field === "time").map((e) => e.message)}
+                />
+              </>
+            )}
+
+            {state.currentStep === 2 && (
+              <ContactForm
+                contactInfo={state.contactInfo}
+                marketingConsent={state.marketingConsent}
+                onContactChange={state.setContactInfo}
+                onMarketingConsentChange={state.setMarketingConsent}
+                errors={errors}
+              />
+            )}
+          </div>
         </div>
-      )}
+
+        <MobileStickyFooter
+          ctaLabel={ctaLabel}
+          onClick={handleNext}
+          disabled={isSubmitting || nextDisabled}
+          loading={isSubmitting}
+          showBack={state.currentStep > 1}
+          onBack={handleBack}
+        />
+      </div>
     </div>
   );
 }
