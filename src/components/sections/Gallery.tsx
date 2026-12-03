@@ -7,7 +7,7 @@ import AppImage from "@/components/AppImage";
 const galleryItems = [
   { id: 1, area: "Upper Lip", label: "Laser Hair Removal", image: "gallery-laser-upper-lip_hfuwpt", altText: "Illustrative image: Laser hair removal on the upper lip" },
   { id: 2, area: "Full Face", label: "IPL Photofacial", image: "gallery-ipl-full-face_lksa5x", altText: "Illustrative image: IPL photofacial on the full face" },
-  { id: 3, area: "Jawline", label: "Dermal Fillers", image: "gallery-fillers-jawline_yqf3u0", altText: "Illustrative image: Dermal filler for the jawline" },
+  { id: 3, area: "Lips", label: "Lip Filler", image: "lip-filler-result-2_copwf4", altText: "Lip filler result at Kami Aesthetics in Aventura, photographed right after treatment", real: true },
   { id: 4, area: "Forehead", label: "Botox", image: "gallery-botox-forehead_xzau0g", altText: "Illustrative image: Botox for forehead lines" },
   { id: 5, area: "Arms", label: "Laser Hair Removal", image: "gallery-laser-arms_z10j9u", altText: "Illustrative image: Laser hair removal on the arms" },
   { id: 6, area: "Skin Texture", label: "ResurFX", image: "gallery-resurfx-skin-texture_dcdhrz", altText: "Illustrative image: ResurFX for skin texture" },
@@ -25,7 +25,7 @@ export default function Gallery() {
           </div>
           <h2 id="gallery-heading" className="font-playfair text-3xl md:text-4xl font-bold text-[#1A1A1A]">Treatments We Offer</h2>
           <p className="font-inter text-warm-gray mt-3 max-w-md mx-auto text-sm leading-relaxed">
-            A look at the treatments we offer at our Aventura clinic. Images are illustrative, not client results.
+            A look at the treatments we offer at our Aventura clinic. Photos marked &ldquo;Real result&rdquo; were taken at Kami Aesthetics; the others are illustrative.
           </p>
         </div>
 
@@ -40,10 +40,7 @@ export default function Gallery() {
                   <p className="font-playfair text-white text-sm font-semibold truncate">{item.area}</p>
                   <p className="font-inter text-gold text-[10px] tracking-wider uppercase truncate">{item.label}</p>
                 </div>
-                <div className="flex items-center gap-1 flex-shrink-0" aria-hidden="true">
-                  <span className="font-inter text-[9px] tracking-wider uppercase text-white/70 border border-white/20 px-1.5 py-0.5 rounded-sm hidden sm:inline">Before</span>
-                  <span className="font-inter text-[9px] tracking-wider uppercase text-white bg-gold/80 px-1.5 py-0.5 rounded-sm hidden sm:inline">After</span>
-                </div>
+                {"real" in item && item.real && <span className="font-inter text-[9px] tracking-wider uppercase text-white bg-gold/80 px-1.5 py-0.5 rounded-sm flex-shrink-0">Real result</span>}
               </figcaption>
             </figure>
           ))}
