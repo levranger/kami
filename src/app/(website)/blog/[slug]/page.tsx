@@ -36,6 +36,9 @@ export function generateMetadata({ params }: Props): Metadata {
     const title = "Laser Hair Removal Cost in Aventura: Prices and Packages";
     return { ...metadata, openGraph: { ...metadata.openGraph, title }, twitter: { ...metadata.twitter, title } };
   }
+  if (post.slug === "does-laser-hair-removal-hurt") {
+    return { ...metadata, title: { absolute: post.seo.title } };
+  }
   return metadata;
 }
 

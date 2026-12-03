@@ -82,7 +82,7 @@ export const laserHairRemovalCostBody = (
     </p>
 
     <p>If you have a deeper skin tone, read more about <Link href="/services/lasers/laser-hair-removal-dark-skin">laser hair removal for darker skin</Link>.</p>
-<h3>Why Are Groupon and Discount Deals So Cheap?</h3><p>Compare the number of sessions and areas included, the device, provider qualifications and extra charges. A low advertised price may cover less treatment than a full course. Ask for the total price before buying.</p>
+<h3>Why Are Groupon and Discount Deals So Cheap?</h3><p>Very cheap deals usually cover one or two sessions of a small area, when you need six or more. Some use older single-wavelength lasers that suit fewer skin types, have little medical oversight, or add fees for numbing, extra sessions or larger areas. Before you buy, ask how many sessions are included, which laser is used, and what a full course will cost.</p>
 <h2>How Laser Hair Removal Compares to Waxing and Shaving Over Time</h2>
 
     <p>
@@ -123,7 +123,7 @@ export const laserHairRemovalCostBody = (
       Hormonal factors, the treatment area, hair coarseness, and skin type all influence how many sessions are needed. Areas with finer hair or hormonal influence, such as the chin or jawline in women, may require additional sessions or periodic maintenance. A thorough consultation before committing to a package should include an honest assessment of what your specific hair and skin profile is likely to require.
     </p>
 
-    <p>Hormonal hair, including hair linked to PCOS, often needs more sessions. See our <Link href="/blog/laser-hair-removal-pcos">guide to laser hair removal for PCOS</Link>.</p><h2>Packages, Memberships and Payment Options</h2><p>Packages: buying 6 sessions upfront costs less per session than paying one by one, and keeps your treatment on schedule.</p><p>Combined areas: ask for a quote for the areas you want treated together.</p><p>Memberships: memberships are available. Ask our team about the monthly fee, how many sessions and which areas are included.</p><p>Payment plans: we accept major credit and debit cards and offer Cherry and CareCredit financing, subject to approval.</p><h2>What Should Be Included in the Price</h2>
+    <p>Hormonal hair, including hair linked to PCOS, often needs more sessions. See our <Link href="/blog/laser-hair-removal-pcos">guide to laser hair removal for PCOS</Link>.</p><h2>Packages, Memberships and Payment Options</h2><p>Packages: buying 6 sessions upfront costs less per session than paying one by one, and keeps your treatment on schedule.</p><p>Combined areas: treating two or more areas in the same visit is usually cheaper than booking them separately.</p><p>Memberships: memberships are available. Ask our team about the monthly fee, how many sessions and which areas are included.</p><p>Payment plans: we accept major credit and debit cards and offer Cherry and CareCredit financing, subject to approval.</p><h2>What Should Be Included in the Price</h2>
 
     <p>
       Price comparisons only make sense when you know what is actually included. A quality laser hair removal appointment should include a pre-treatment skin assessment, appropriate protective eyewear, a cooling or numbing option if needed, and post-treatment guidance for care and sun protection.
