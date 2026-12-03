@@ -45,6 +45,14 @@ export async function POST(req: Request) {
   }
 
   const parsed = parseMangomintEvent(payload);
+  console.log("[mangomint-webhook] received", JSON.stringify({
+    eventType: parsed.eventType,
+    appointmentId: parsed.appointmentId,
+    hasPhone: Boolean(parsed.phoneDigits),
+    hasLastName: Boolean(parsed.lastName),
+    date: parsed.date,
+    topKeys: payload && typeof payload === "object" ? Object.keys(payload as object).slice(0, 15) : [],
+  }));
 
   // Storage and forwarding are independent: a failure in one never blocks the other.
   const results = await Promise.allSettled([
@@ -52,6 +60,7 @@ export async function POST(req: Request) {
     forwardToGHL(raw),
   ]);
   if (results[0].status === "rejected") console.error("[mangomint-webhook] store failed", results[0].reason);
+  else console.log("[mangomint-webhook] stored", parsed.appointmentId);
 
   // Always 200 so Mangomint doesn't retry endlessly; errors are in the logs.
   return NextResponse.json({ ok: true });
