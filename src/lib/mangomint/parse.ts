@@ -65,21 +65,52 @@ export type ParsedAppointment = {
   total: string | null;
 };
 
+type Obj = Record<string, unknown>;
+const asObj = (v: unknown): Obj | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : null);
+const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : typeof v === "number" ? String(v) : null);
+
+function personName(v: unknown): string | null {
+  const o = asObj(v);
+  if (!o) return str(v);
+  return str(o.fullName) ?? str(o.name) ?? ([str(o.firstName), str(o.lastName)].filter(Boolean).join(" ") || null);
+}
+
+/**
+ * Real Mangomint shape (seen Dec 2026):
+ * { webhookType, appointment: { id, dateTime: "2026-12-10T10:00:00", totalPrice,
+ *   clientInfo: { firstName, lastName, phone, email },
+ *   services: [{ dateTime, service: { name }, staff: [{...}], price }] } }
+ * Sales use eventType "SaleCompleted". The tolerant search is only a fallback.
+ */
 export function parseMangomintEvent(payload: Json): ParsedAppointment {
-  const client = child(payload, ["client", "customer"]) ?? payload;
-  const appt = child(payload, ["appointment"]) ?? payload;
+  const root = asObj(payload) ?? {};
+  const appt = asObj(root.appointment) ?? asObj(child(payload, ["appointment"])) ?? root;
+  const client =
+    asObj(appt.clientInfo) ?? asObj(root.clientInfo) ?? asObj(appt.client) ?? asObj(root.client) ??
+    asObj(child(payload, ["clientInfo", "client", "customer"])) ?? {};
+
+  const lines = Array.isArray(appt.services) ? (appt.services as unknown[]).map(asObj).filter(Boolean) as Obj[] : [];
+  const services = lines.map((l) => personName(l.service) ?? str(l.serviceName)).filter(Boolean) as string[];
+  const staff = lines
+    .flatMap((l) => (Array.isArray(l.staff) ? l.staff : l.staff ? [l.staff] : []))
+    .map(personName)
+    .filter(Boolean) as string[];
+
+  const dateTime = str(appt.dateTime) ?? str(lines[0]?.dateTime) ?? pick(appt, ["startDateTime", "start", "startTime"]);
+  const [d, t] = dateTime && dateTime.includes("T") ? dateTime.split("T") : [dateTime, null];
+
   return {
-    eventType: pick(payload, ["webhookType", "eventType", "event", "type"]),
-    appointmentId: pick(appt, ["appointmentId", "id"]),
-    clientId: pick(client, ["clientId", "id"]),
-    firstName: pick(client, ["firstName", "first_name", "givenName"]),
-    lastName: pick(client, ["lastName", "last_name", "familyName", "surname"]),
-    phoneDigits: digitsOnly(pick(client, ["phone", "phoneNumber", "mobilePhone", "cellPhone", "mobile"])),
-    email: pick(client, ["email", "emailAddress"]),
-    services: [...collect(appt, ["serviceName", "service"])],
-    staff: [...collect(appt, ["staffName", "staffMember", "staff", "providerName"])],
-    date: pick(appt, ["date", "startDate", "appointmentDate"]),
-    time: pick(appt, ["time", "startTime", "appointmentTime"]),
-    total: pick(appt, ["totalForAllServices", "total", "totalPrice", "price"]),
+    eventType: str(root.webhookType) ?? str(root.eventType) ?? pick(payload, ["event", "type"]),
+    appointmentId: str(appt.id) ?? pick(appt, ["appointmentId"]),
+    clientId: str(client.id),
+    firstName: str(client.firstName),
+    lastName: str(client.lastName),
+    phoneDigits: digitsOnly(str(client.phone) ?? str(client.phoneNumber) ?? str(client.mobilePhone)),
+    email: str(client.email),
+    services: [...new Set(services)],
+    staff: [...new Set(staff)],
+    date: d ? d.slice(0, 10) : null,
+    time: t ? t.slice(0, 5) : null,
+    total: str(appt.totalPrice) ?? str(appt.totalForAllServices) ?? str(root.total),
   };
 }

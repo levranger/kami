@@ -29,19 +29,6 @@ async function forwardToGHL(raw: string) {
   }
 }
 
-// Field names and types only, plus values for date/time-like keys (no personal data).
-function describe(v: unknown, depth = 0): unknown {
-  if (Array.isArray(v)) return v.length ? [describe(v[0], depth + 1)] : [];
-  if (!v || typeof v !== "object" || depth > 3) return typeof v;
-  const out: Record<string, unknown> = {};
-  for (const [k, val] of Object.entries(v as Record<string, unknown>)) {
-    out[k] = /date|time|start|end|duration/i.test(k) && (typeof val === "string" || typeof val === "number")
-      ? val
-      : describe(val, depth + 1);
-  }
-  return out;
-}
-
 export async function POST(req: Request) {
   const secret = process.env.MANGOMINT_WEBHOOK_SECRET;
   const key = new URL(req.url).searchParams.get("key");
@@ -65,7 +52,6 @@ export async function POST(req: Request) {
     hasLastName: Boolean(parsed.lastName),
     date: parsed.date,
     topKeys: payload && typeof payload === "object" ? Object.keys(payload as object).slice(0, 15) : [],
-    shape: describe((payload as Record<string, unknown>)?.appointment),
   }));
 
   // Storage and forwarding are independent: a failure in one never blocks the other.

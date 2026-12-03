@@ -1,5 +1,5 @@
 import { sql } from "@/lib/db";
-import { digitsOnly, type ParsedAppointment } from "./parse";
+import { digitsOnly, parseMangomintEvent, type ParsedAppointment } from "./parse";
 
 let schemaReady: Promise<unknown> | null = null;
 
@@ -35,6 +35,20 @@ function ensureSchema() {
         )
       `;
       await sql`CREATE INDEX IF NOT EXISTS mangomint_appointments_phone_idx ON mangomint_appointments (phone_digits)`;
+      // Repair rows stored before the parser knew Mangomint's real shape
+      // (they have no date and may hold the staff member's name instead of the client's).
+      const stale = (await sql`SELECT payload FROM mangomint_appointments WHERE appt_date IS NULL LIMIT 500`) as { payload: unknown }[];
+      for (const r of stale) {
+        const p = parseMangomintEvent(r.payload);
+        if (!p.appointmentId || !p.date) continue;
+        await sql`
+          UPDATE mangomint_appointments SET
+            client_id = ${p.clientId}, first_name = ${p.firstName}, last_name = ${p.lastName},
+            phone_digits = ${p.phoneDigits}, email = ${p.email}, services = ${p.services}, staff = ${p.staff},
+            appt_date = ${p.date}, appt_time = ${p.time}, total = ${p.total}
+          WHERE appointment_id = ${p.appointmentId}
+        `;
+      }
     })().catch((err) => {
       schemaReady = null;
       throw err;
