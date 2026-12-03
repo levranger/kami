@@ -9,16 +9,13 @@ import { submitBotoxRequest } from "./lib/bookingApi";
 import { isValidUSPhone } from "./lib/phone";
 import { botoxOffer, BOTOX_REQUEST_META, formatOfferPrice } from "./lib/botoxOffer";
 import { useBotoxRequestState, type RequestStep } from "./hooks/useBotoxRequestState";
-import { ProgressIndicator } from "./components/ProgressIndicator";
+
 import { MobileStickyFooter } from "./components/MobileStickyFooter";
 import { StickyCallButton } from "./components/StickyCallButton";
-import { RequestPreferredTimeStep } from "./components/RequestPreferredTimeStep";
+
 import { RequestContactStep } from "./components/RequestContactStep";
 import { RequestSuccess } from "./components/RequestSuccess";
 
-const STEP_LABELS = ["Time", "Contact"];
-const STEP_NAMES: Record<RequestStep, string> = { 1: "preferred_time", 2: "contact" };
-const LAST_STEP: RequestStep = 2;
 
 interface BotoxRequestFlowProps {
   attribution: AttributionData;
@@ -48,7 +45,7 @@ export function BotoxRequestFlow({ attribution, onExit }: BotoxRequestFlowProps)
       if (!state.contact.firstName.trim()) e.push("First name is required.");
       if (!state.contact.lastName.trim()) e.push("Last name is required.");
       if (!isValidUSPhone(state.contact.phone)) e.push("Please enter a valid 10-digit US phone number.");
-      if (!EMAIL_RE.test(state.contact.email.trim().toLowerCase())) e.push("Please enter a valid email address.");
+      if (state.contact.email.trim() && !EMAIL_RE.test(state.contact.email.trim().toLowerCase())) e.push("Please enter a valid email address.");
       return e;
     }
     return [];
@@ -69,8 +66,8 @@ export function BotoxRequestFlow({ attribution, onExit }: BotoxRequestFlowProps)
           phone: state.contact.phone,
           email: state.contact.email.trim().toLowerCase(),
         },
-        preferredDate: state.preferredDate!,
-        preferredTime: state.preferredTime!,
+        preferredDate: state.preferredDate || "flexible",
+        preferredTime: state.preferredTime || "Flexible",
         treatmentArea: null,
         treatmentAreaLabel: null,
         marketingConsent: state.marketingConsent,
@@ -87,7 +84,7 @@ export function BotoxRequestFlow({ attribution, onExit }: BotoxRequestFlowProps)
     } catch (err) {
       const message =
         err instanceof Error ? err.message : "We couldn't send your request. Please try again.";
-      setSubmitError("We couldn't send your request just now — your details are saved. Please try again.");
+      setSubmitError("We couldn't send your request just now — your details are still in this form. Please try again.");
       botoxAnalytics.trackRequestError(message);
     } finally {
       setSubmitting(false);
@@ -95,29 +92,20 @@ export function BotoxRequestFlow({ attribution, onExit }: BotoxRequestFlowProps)
   }
 
   function handleNext() {
-    const stepErrors = validate(state.currentStep);
+    const stepErrors = validate(2);
     if (stepErrors.length > 0) {
       setErrors(stepErrors);
       return;
     }
     setErrors([]);
-    botoxAnalytics.trackRequestStepCompleted(state.currentStep, STEP_NAMES[state.currentStep]);
-    if (state.currentStep === LAST_STEP) {
-      void handleSubmit();
-      return;
-    }
-    state.nextStep();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    botoxAnalytics.trackRequestStepCompleted(2, "contact");
+    void handleSubmit();
   }
 
   function handleBack() {
     setErrors([]);
     setSubmitError(null);
-    if (state.currentStep === 1) {
-      onExit();
-      return;
-    }
-    state.previousStep();
+    onExit();
   }
 
   // ── Success ──────────────────────────────────────────────────────────────
@@ -131,8 +119,8 @@ export function BotoxRequestFlow({ attribution, onExit }: BotoxRequestFlowProps)
     );
   }
 
-  const ctaLabel = state.currentStep === LAST_STEP ? "Request My Appointment" : "Continue";
-  const nextDisabled = state.currentStep === 1 && (!state.preferredDate || !state.preferredTime);
+  const ctaLabel = "Request my consultation";
+  const nextDisabled = false;
 
   return (
     <div className="min-h-screen bg-slate-50 pb-28 md:pb-10">
@@ -163,7 +151,7 @@ export function BotoxRequestFlow({ attribution, onExit }: BotoxRequestFlowProps)
             </Link>
           </div>
           <p className="mt-1 text-center text-sm font-semibold text-slate-800">
-            Limited-Time {botoxOffer.productName} — {formatOfferPrice()}
+            {botoxOffer.productName} consultation · Aventura
           </p>
         </div>
       </div>
@@ -175,10 +163,10 @@ export function BotoxRequestFlow({ attribution, onExit }: BotoxRequestFlowProps)
           className="mb-4 inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800"
         >
           <ChevronLeft className="h-4 w-4" />
-          {state.currentStep === 1 ? "Back to page" : "Back"}
+          Back to page
         </button>
 
-        <ProgressIndicator currentStep={state.currentStep} steps={STEP_LABELS} />
+        <p className="mb-5 text-sm text-slate-600">Leave your details and our team will help you choose a time. Treatment is {formatOfferPrice()}; your provider confirms the total before treatment.</p>
 
         {submitError && (
           <div role="alert" aria-live="assertive" className="mb-5 rounded-lg border border-red-200 bg-red-50 p-4">
@@ -189,25 +177,19 @@ export function BotoxRequestFlow({ attribution, onExit }: BotoxRequestFlowProps)
           </div>
         )}
 
-        {state.currentStep === 1 && (
-          <RequestPreferredTimeStep
-            preferredDate={state.preferredDate}
-            preferredTime={state.preferredTime}
-            onDateChange={state.setPreferredDate}
-            onTimeChange={state.setPreferredTime}
-            errors={errors}
-          />
-        )}
-
-        {state.currentStep === 2 && (
-          <RequestContactStep
-            contact={state.contact}
-            marketingConsent={state.marketingConsent}
-            onContactChange={state.setContact}
-            onMarketingConsentChange={state.setMarketingConsent}
-            errors={errors}
-          />
-        )}
+        <RequestContactStep
+          contact={state.contact}
+          marketingConsent={state.marketingConsent}
+          onContactChange={state.setContact}
+          onMarketingConsentChange={state.setMarketingConsent}
+          errors={errors}
+        />
+        <label className="mt-5 block text-sm text-slate-700" htmlFor="preferred-date">
+          Preferred date (optional)
+          <input id="preferred-date" type="date" value={state.preferredDate || ""}
+            onChange={(e) => state.setPreferredDate(e.target.value || null)}
+            className="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3" />
+        </label>
 
         {/* Desktop nav (mobile uses the sticky footer) */}
         <div className="mt-8 hidden gap-3 md:flex">
@@ -228,7 +210,7 @@ export function BotoxRequestFlow({ attribution, onExit }: BotoxRequestFlowProps)
           </button>
         </div>
 
-        {state.currentStep === LAST_STEP && (
+        {(
           <p className="mt-3 text-center text-xs leading-relaxed text-slate-500 md:text-left">
             Submitting this request does not confirm your appointment. Our team will contact you shortly to
             confirm availability.

@@ -1,0 +1,19 @@
+.git
+.claude
+.crm-data
+.crm-test
+.env*
+**/.env*
+docs
+tests
+*.tsbuildinfo
+src/app/.well-known/workflow
+.workflow-data
+
+# Private recovery copy of retired CRM code; never publish.
+.retired-crm/
+
+.instagram-assistant-data/
+
+# Local browser downloads are for the separate availability worker.
+automation/mangomint/.browsers/

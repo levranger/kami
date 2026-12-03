@@ -7,8 +7,8 @@ export const PHONE_HREF = "tel:+19544697153";
 
 export const MAPS_URL = "https://maps.app.goo.gl/DDRGkNyiJhX6JPuZ6";
 
-export const ADDRESS = "2999 NE 191st St, Floor 9, Aventura, FL 33180";
-export const ADDRESS_SHORT = "2999 NE 191st St, Floor 9";
+export const ADDRESS = "2999 NE 191st St, Suite 906, 9th Floor, Aventura, FL 33180";
+export const ADDRESS_SHORT = "2999 NE 191st St, Suite 906, 9th Floor";
 export const CITY_STATE = "Aventura, FL 33180";
 
 export const INSTAGRAM_URL = "https://www.instagram.com/kami.aesthetic/";

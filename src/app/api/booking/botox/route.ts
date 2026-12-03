@@ -10,6 +10,7 @@ const NOTIFY = process.env.BOOKING_NOTIFICATION_EMAIL ?? "shk.lab.fl@gmail.com";
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 function formatDate(d: string) {
+  if (d === "flexible") return "Flexible; please contact to arrange";
   return new Date(d + "T12:00:00").toLocaleDateString("en-US", {
     weekday: "long", month: "long", day: "numeric", year: "numeric",
   });
@@ -122,7 +123,10 @@ export async function POST(req: NextRequest) {
   try {
     const payload = (await req.json()) as BotoxRequestPayload;
 
-    if (!payload?.contact?.email || !payload.preferredDate) {
+    if (!payload?.contact?.firstName?.trim() || !payload.contact.lastName?.trim()
+      || !/^(1)?[2-9]\d{9}$/.test((payload.contact.phone || "").replace(/\D/g, ""))
+      || !payload.preferredDate
+      || (payload.contact.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.contact.email))) {
       return NextResponse.json({ success: false, error: "Missing required fields" }, { status: 400 });
     }
 
@@ -138,12 +142,12 @@ export async function POST(req: NextRequest) {
     }
 
     const [clientResult, staffResult] = await Promise.allSettled([
-      resend.emails.send({
+      payload.contact.email ? resend.emails.send({
         from: `Kami Aesthetics <${FROM}>`,
         to: payload.contact.email,
         subject: "We've received your Botox appointment request — Kami Aesthetics",
         html: clientHtml(payload),
-      }),
+      }) : Promise.resolve({ error: null, skipped: true }),
       resend.emails.send({
         from: `Kami Bookings <${FROM}>`,
         to: NOTIFY,
@@ -152,7 +156,7 @@ export async function POST(req: NextRequest) {
       }),
     ]);
 
-    const clientSent = clientResult.status === "fulfilled" && !clientResult.value.error;
+    const clientSent = Boolean(payload.contact.email) && clientResult.status === "fulfilled" && !clientResult.value.error;
     const staffSent = staffResult.status === "fulfilled" && !staffResult.value.error;
 
     if (clientResult.status === "rejected") console.error("[Botox API] Client email failed:", clientResult.reason);
@@ -168,7 +172,12 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Email failure should not block the on-site confirmation state.
+    // A request is accepted only when staff can retrieve it.
+    if (!dbSaved && !staffSent) {
+      return NextResponse.json({ success: false, error: "Request could not be delivered" }, { status: 503 });
+    }
+
+    // Email failure should not block a durably saved request.
     return NextResponse.json({ success: true, dbSaved }, { status: 200 });
   } catch (err) {
     console.error("[Botox API] Unexpected error:", err);

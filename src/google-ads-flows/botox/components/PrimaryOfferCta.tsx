@@ -20,7 +20,7 @@ interface PrimaryOfferCtaProps {
 export function PrimaryOfferCta({
   placement,
   onStart,
-  label = "Request Appointment",
+  label = "Request a consultation",
   fullWidth = false,
   className = "",
 }: PrimaryOfferCtaProps) {

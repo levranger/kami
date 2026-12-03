@@ -19,8 +19,8 @@ export const faqCategories: FAQCategory[] = [
     questions: [
       {
         q: "Where is Kami Aesthetics located?",
-        a: "We are located at 2999 NE 191st St, Floor 9, Aventura, FL 33180 — inside the Aventura Corporate Center.",
-        node: <>We are located at <a href="https://maps.app.goo.gl/DDRGkNyiJhX6JPuZ6" target="_blank" rel="noopener noreferrer" className="text-gold hover:text-gold-dark underline underline-offset-2 transition-colors duration-150">2999 NE 191st St, Floor 9, Aventura, FL 33180</a> — inside the Aventura Corporate Center.</>,
+        a: "We are located at 2999 NE 191st St, Suite 906, Aventura, FL 33180 — inside the Aventura Corporate Center.",
+        node: <>We are located at <a href="https://maps.app.goo.gl/DDRGkNyiJhX6JPuZ6" target="_blank" rel="noopener noreferrer" className="text-gold hover:text-gold-dark underline underline-offset-2 transition-colors duration-150">2999 NE 191st St, Suite 906, Aventura, FL 33180</a> — inside the Aventura Corporate Center.</>,
       },
       {
         q: "Is parking available?",
@@ -45,8 +45,8 @@ export const faqCategories: FAQCategory[] = [
       },
       {
         q: "What are your hours?",
-        a: "We are open Monday through Saturday, 9am to 7pm. Sunday appointments are available by request.",
-        node: <>We are open Monday through Saturday, 9am to 7pm. Sunday appointments are available by request.</>,
+        a: "We are open Monday through Saturday, 10am to 6pm. Sunday appointments are available by request.",
+        node: <>We are open Monday through Saturday, 10am to 6pm. Sunday appointments are available by request.</>,
       },
       {
         q: "Do you offer consultations?",

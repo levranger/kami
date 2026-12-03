@@ -90,5 +90,6 @@ export const iplSunDamageBody = (
         Book your <Link href="/services/ipl-photofacial" className="text-gold hover:text-gold-dark transition-colors">IPL Stellar M22 consultation</Link> at Kami Aesthetics in Aventura. We&apos;ll assess your skin and create a personalized treatment plan to restore your clearest, most radiant complexion.
       </p>
     </div>
+    <p>Explore <Link href="/services/lasers/ipl-treatments">IPL photofacial in Aventura</Link> for pricing, preparation and consultations.</p>
   </>
 );

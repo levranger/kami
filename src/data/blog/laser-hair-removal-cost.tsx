@@ -1,8 +1,10 @@
 import Link from "next/link";
+import LaserPricingTable from "@/components/sections/LaserPricingTable";
+import { SeoBookingCta } from "@/components/sections/SeoServiceContent";
 
 export const laserHairRemovalCostBodyMeta = {
-  title: "Laser Hair Removal Cost: Is It Worth It?",
-  description: "Wondering what laser hair removal costs and whether it's worth it? Get a clear breakdown of pricing, sessions, and long-term value before you book.",
+  title: "Laser Hair Removal Cost in Aventura | Kami Aesthetics",
+  description: "What laser hair removal costs per session and per package, what changes the price, and what our $149 new-client offer covers in Aventura, FL.",
 };
 
 export const laserHairRemovalCostBody = (
@@ -11,11 +13,10 @@ export const laserHairRemovalCostBody = (
       You have probably looked at the price of a laser hair removal package and felt a moment of sticker shock. Compared to a monthly wax appointment or a pack of razors, the upfront number can feel significant. But the way most people evaluate this cost is also the reason they underestimate how good the investment actually is.
     </p>
 
-    <p>
-      Laser hair removal is not an expense in the traditional sense. It is a decision about how much time, money, and frustration you are willing to spend on the same problem for the rest of your life. This article breaks down exactly what you are paying for, why quotes vary so widely, and how to decide whether it makes sense for you.
-    </p>
+    <p>This guide breaks down what laser hair removal costs per session and per package, why quotes vary so much, how it compares with years of waxing, and what you pay at Kami Aesthetics in Aventura.</p>
+<aside className="bg-warm-white border border-gold/30 p-5 my-6"><strong>How much does laser hair removal cost?</strong> In the US, a single session usually costs from about $75 for a small area like the upper lip to $300 or more for the full legs or back. Most people need 6 to 8 sessions, so a full course for one area typically costs a few hundred to about $1,500. At Kami Aesthetics, new clients can start with $149 for Full Brazilian, underarms and half legs.</aside>
 
-    <h2>What Does Laser Hair Removal Actually Cost?</h2>
+    <h2>What Laser Hair Removal Costs</h2>
 
     <p>
       Laser hair removal is priced in two ways: per session or as a bundled package. Understanding the difference matters before you compare quotes from different clinics.
@@ -41,7 +42,14 @@ export const laserHairRemovalCostBody = (
       As a general guide, smaller and more defined areas cost less per session. Common pricing tiers tend to follow this pattern: facial areas such as the upper lip, chin, or sideburns sit at the lower end; underarms, bikini, and Brazilian treatments fall in the mid-range; and larger body areas like the full legs, back, or chest carry the highest per-session cost. Most clinics also offer combination packages that bundle multiple areas at a reduced overall rate.
     </p>
 
-    <h2>Why Laser Hair Removal Prices Vary So Much</h2>
+    <p>Your exact price depends on the size of the area, your hair and skin type, and how many sessions you need, so treat these as guide ranges and ask for a written quote.</p>
+
+    <h2 id="kami-prices">Laser Hair Removal Prices at Kami Aesthetics in Aventura</h2>
+<p>At our Aventura clinic we use the Lumenis Splendor X for every skin type, and every session is performed by <Link href="/team/valeriia-polshkova">Valeriia Polshkova</Link>, our laser specialist, under the medical direction of <Link href="/team/paul-goldberg">Dr. Paul M. Goldberg, MD</Link>. Here is what our most popular areas cost.</p>
+<LaserPricingTable costArticle />
+<h3>What the $149 New-Client Offer Includes</h3><p>If you are new to Kami Aesthetics, your first session of Full Brazilian, underarms and half legs together is $149 (regular value $289). It includes a skin and hair assessment so we can plan the rest of your course and give you a package quote. First-time clients only; one session, no substitutions. Shave beforehand; do not wax or sugar.</p>
+<p>Book on the <Link href="/services/lasers/laser-hair-removal">laser hair removal in Aventura</Link> page.</p><SeoBookingCta costArticle />
+<h2>Why Laser Hair Removal Prices Vary So Much</h2>
 
     <p>
       Two clinics in the same city can quote you vastly different prices for what sounds like the same treatment. There are real reasons for that gap, and they matter more than the number itself.
@@ -50,7 +58,7 @@ export const laserHairRemovalCostBody = (
     <h3>Technology and Equipment Quality</h3>
 
     <p>
-      Not all laser systems perform equally. Older or lower-powered devices may require more sessions to achieve results and may be less comfortable during treatment. Medical-grade platforms such as Candela GentleMax Pro or Lumenis LightSheer are considered industry standards because they deliver precise energy across a wider range of skin tones with built-in cooling for comfort.
+      Not all laser systems perform equally. Older or lower-powered devices may require more sessions to achieve results and may be less comfortable during treatment. Medical-grade platforms with built-in cooling and more than one wavelength, such as the Lumenis Splendor X we use at Kami Aesthetics, can treat a wider range of skin tones safely and often need fewer wasted sessions.
     </p>
 
     <p>
@@ -73,7 +81,9 @@ export const laserHairRemovalCostBody = (
       Certain skin tones and hair types require more specialized technology or adjusted treatment protocols. Patients with darker skin tones need Nd:YAG wavelength devices to avoid pigmentation risks, and those with finer or lighter hair may require more sessions overall. These factors can influence both the number of sessions recommended and the specific equipment required, which in turn affects cost.
     </p>
 
-    <h2>How Laser Hair Removal Compares to Waxing and Shaving Over Time</h2>
+    <p>If you have a deeper skin tone, read more about <Link href="/services/lasers/laser-hair-removal-dark-skin">laser hair removal for darker skin</Link>.</p>
+<h3>Why Are Groupon and Discount Deals So Cheap?</h3><p>Compare the number of sessions and areas included, the device, provider qualifications and extra charges. A low advertised price may cover less treatment than a full course. Ask for the total price before buying.</p>
+<h2>How Laser Hair Removal Compares to Waxing and Shaving Over Time</h2>
 
     <p>
       The most meaningful way to evaluate laser hair removal cost is not to look at the total package price in isolation. It is to compare it against what you are already spending.
@@ -99,21 +109,21 @@ export const laserHairRemovalCostBody = (
       Shaving carries a lower per-use cost but no endpoint. When you factor in razors, shaving products, the time spent, and the skin irritation that comes with regular shaving, the cumulative figure over a decade is more significant than it appears.
     </p>
 
-    <h2>How Many Sessions Will You Actually Need?</h2>
+    <p>Want your own numbers? Use the free savings calculator on our <Link href="/services/lasers/laser-hair-removal#savings-calculator">laser hair removal page</Link>, or read our full comparison of <Link href="/blog/laser-hair-removal-vs-waxing-guide">laser hair removal vs waxing</Link>.</p><h2>How Many Sessions Will You Actually Need?</h2>
 
     <p>
       This is one of the most important questions to ask before booking, because it directly affects your total investment.
     </p>
 
     <p>
-      Most patients require between six and eight sessions spaced four to eight weeks apart to achieve optimal permanent hair reduction. This is because laser energy only targets follicles in the active growth phase, and not all follicles are in that phase simultaneously. Multiple sessions ensure each follicle is treated during its vulnerable window.
+      Most patients require between six and eight sessions spaced four to six weeks apart to achieve optimal permanent hair reduction. This is because laser energy only targets follicles in the active growth phase, and not all follicles are in that phase simultaneously. Multiple sessions ensure each follicle is treated during its vulnerable window.
     </p>
 
     <p>
       Hormonal factors, the treatment area, hair coarseness, and skin type all influence how many sessions are needed. Areas with finer hair or hormonal influence, such as the chin or jawline in women, may require additional sessions or periodic maintenance. A thorough consultation before committing to a package should include an honest assessment of what your specific hair and skin profile is likely to require.
     </p>
 
-    <h2>What's Included in a Quality Treatment, and What Should Be</h2>
+    <p>Hormonal hair, including hair linked to PCOS, often needs more sessions. See our <Link href="/blog/laser-hair-removal-pcos">guide to laser hair removal for PCOS</Link>.</p><h2>Packages, Memberships and Payment Options</h2><p>Packages: buying 6 sessions upfront costs less per session than paying one by one, and keeps your treatment on schedule.</p><p>Combined areas: ask for a quote for the areas you want treated together.</p><p>Memberships: memberships are available. Ask our team about the monthly fee, how many sessions and which areas are included.</p><p>Payment plans: we accept major credit and debit cards and offer Cherry and CareCredit financing, subject to approval.</p><h2>What Should Be Included in the Price</h2>
 
     <p>
       Price comparisons only make sense when you know what is actually included. A quality laser hair removal appointment should include a pre-treatment skin assessment, appropriate protective eyewear, a cooling or numbing option if needed, and post-treatment guidance for care and sun protection.
@@ -156,11 +166,11 @@ export const laserHairRemovalCostBody = (
     </p>
 
     <p>
-      South Florida's aesthetic market is competitive, and that works in your favor as a consumer. You have genuine options. The goal is not to find the cheapest provider but the one that delivers consistent, safe, and effective results for your specific skin and hair type, because that is the version of this investment that actually pays off.
+      South Florida&apos;s aesthetic market is competitive, and that works in your favor as a consumer. You have genuine options. The goal is not to find the cheapest provider but the one that delivers consistent, safe, and effective results for your specific skin and hair type, because that is the version of this investment that actually pays off.
     </p>
 
     <p>
-      <Link href="/services/lasers/laser-hair-removal" className="text-gold hover:text-gold-dark transition-colors">Laser hair removal</Link> is one of the few cosmetic treatments where the long-term financial case is genuinely compelling. The upfront cost looks different when measured against years of waxing appointments, recurring razor purchases, and the hours spent managing a problem that laser treatment can largely eliminate. At <Link href="/" className="text-gold hover:text-gold-dark transition-colors">Kami Aesthetics</Link>, consultations are structured to give you a clear picture of what your specific treatment plan would involve, how many sessions are realistic for your goals, and what total investment that represents, so you can make a fully informed decision before you commit to anything.
+      Laser hair removal is one of the few cosmetic treatments where the long-term financial case is genuinely strong. Measured against years of waxing appointments and razors, the upfront cost looks very different. At <Link href="/">Kami Aesthetics</Link> in Aventura, your consultation gives you a clear plan: how many sessions are realistic for your goals and what the total will be, before you commit. New clients can start with our $149 package, and you can see every area we treat on our <Link href="/services/lasers/laser-hair-removal">laser hair removal in Aventura</Link> page.
     </p>
   </>
 );

@@ -22,9 +22,9 @@ export function RequestContactStep({
 }: RequestContactStepProps) {
   return (
     <div>
-      <h2 className="mb-2 text-xl font-bold text-slate-900">Your contact details</h2>
+      <h2 className="mb-2 text-xl font-bold text-slate-900">Let’s plan your visit</h2>
       <p className="mb-5 text-sm text-slate-600">
-        We&apos;ll use your phone to confirm — most people hear back by text or call.
+        We’ll call or text to help arrange your visit.
       </p>
 
       {errors.length > 0 && (
@@ -91,7 +91,7 @@ export function RequestContactStep({
 
         <div>
           <label htmlFor="email" className="mb-1 block text-sm font-medium text-slate-700">
-            Email *
+            Email (optional)
           </label>
           <input
             id="email"

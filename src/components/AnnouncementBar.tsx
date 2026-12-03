@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { X } from "lucide-react";
-import { BOOKING_URL } from "@/data/content";
+import { BOOKING_URL } from "@/data/constants";
 
 export default function AnnouncementBar() {
   const [hidden, setHidden] = useState(false);
@@ -11,10 +11,10 @@ export default function AnnouncementBar() {
   return (
     <div className="bg-[#1A1A1A] text-white py-2.5 px-4 relative z-50">
       <div className="container mx-auto flex items-center justify-center">
-        <p className="text-sm font-inter tracking-wide text-center">
+        <p className="text-sm font-inter tracking-wide text-center pr-6">
           <span className="text-gold font-medium">✦</span>
           <span className="mx-2">
-            New Clients: <strong className="text-gold">$149</strong> Laser Package — Bikini + Underarms + Half Legs
+            New Clients: <strong className="text-gold">$149</strong> Laser Package — Full Brazilian + Underarms + Half Legs
           </span>
           <span className="text-gold font-medium">—</span>
           <a

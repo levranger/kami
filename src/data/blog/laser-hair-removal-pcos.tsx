@@ -106,5 +106,6 @@ export const laserHairRemovalPCOSBody = (
     <p>
       Patients who follow this approach consistently report excellent satisfaction with their results, even when the outcomes are different from the marketing promises made to general laser hair removal audiences. The goal is meaningful, sustained improvement in a difficult condition, and laser hair removal delivers that goal reliably when approached realistically.
     </p>
+    <p>For local treatment options, see <Link href="/services/lasers/facial-hair-removal">laser hair removal for facial hair</Link>.</p>
   </>
 );

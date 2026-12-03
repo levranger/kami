@@ -98,5 +98,6 @@ export const underarmLaserBody = (
     <p>
       Underarm laser hair removal is one of the most genuinely satisfying treatments in aesthetic medicine. The combination of fast sessions, reasonable cost, permanent results, and meaningful daily quality-of-life improvement makes it one of the easiest investments to feel good about year after year.
     </p>
+    <p>Planning treatment locally? Explore <Link href="/services/lasers/laser-hair-removal">laser hair removal in Aventura</Link>, compare <Link href="/blog/laser-hair-removal-cost">laser hair removal cost</Link> and learn <Link href="/blog/does-laser-hair-removal-hurt">whether laser hair removal hurts</Link>.</p>
   </>
 );

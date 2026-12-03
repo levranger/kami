@@ -99,7 +99,7 @@ export default function Footer() {
               </div>
               <div className="flex items-start gap-3">
                 <Clock className="h-4 w-4 text-gold flex-shrink-0 mt-0.5" aria-hidden="true" />
-                <span className="font-inter text-sm text-white/60">Mon–Sat: 9am – 7pm<br />Sun: By Appointment</span>
+                <span className="font-inter text-sm text-white/60">Mon–Sat: 10am – 6pm<br />Sun: By Appointment</span>
               </div>
             </address>
           </div>

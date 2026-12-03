@@ -86,11 +86,12 @@ export const bikiniLaserBody = (
     <h2>Choosing the Right Clinic for Bikini Laser</h2>
 
     <p>
-      The bikini area requires both technical precision and a professional, comfortable clinical environment. Look for a clinic that uses modern medical-grade laser technology, employs trained and experienced technicians, conducts a thorough skin assessment before treatment, and operates under physician oversight. At Kami Aesthetics, bikini laser appointments are conducted in private treatment rooms with the same care and precision as any other clinical service, with technology and protocols matched to each patient's individual skin and hair type.
+      The bikini area requires both technical precision and a professional, comfortable clinical environment. Look for a clinic that uses modern medical-grade laser technology, employs trained and experienced technicians, conducts a thorough skin assessment before treatment, and operates under physician oversight. At Kami Aesthetics, bikini laser appointments are conducted in private treatment rooms with the same care and precision as any other clinical service, with technology and protocols matched to each patient&apos;s individual skin and hair type.
     </p>
 
     <p>
       Bikini laser hair removal is one of the most genuinely satisfying treatments most patients undergo. The combination of permanent reduction, freedom from ongoing maintenance, and the elimination of chronic irritation tends to deliver a return on investment that significantly outpaces the upfront cost. Choosing the right clinic is what ensures that satisfaction shows up consistently from your first session through your long-term results.
     </p>
+    <p>Planning treatment locally? Explore <Link href="/services/lasers/laser-hair-removal">laser hair removal in Aventura</Link>, compare <Link href="/blog/laser-hair-removal-cost">laser hair removal cost</Link> and read our guide: <Link href="/blog/does-laser-hair-removal-hurt">does laser hair removal hurt</Link>.</p>
   </>
 );

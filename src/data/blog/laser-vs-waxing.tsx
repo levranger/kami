@@ -57,7 +57,7 @@ export const laserVsWaxingBody = (
 
     <h2>The $149 New Client Package</h2>
     <p>
-      If you&apos;re ready to try laser hair removal in Aventura, our <strong>$149 New Client Laser Package</strong> is the perfect starting point. Choose any combination of three popular areas — Bikini Line, Underarms, and Half Legs — and experience the Splendor X difference for yourself. Regular value $350+.
+      If you&apos;re ready to try laser hair removal in Aventura, our <strong>$149 New Client Laser Package</strong> is the perfect starting point. One session includes Full Brazilian, underarms and half legs, for first-time clients only, with no substitutions. Individual sessions total $289.
     </p>
 
     <div className="bg-warm-white border border-warm-border rounded-sm p-6 my-8">

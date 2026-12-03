@@ -142,6 +142,9 @@ export interface Testimonial {
 }
 
 export interface BlogPost {
+  modifiedDate?: string;
+  author?: { name: string; url: string };
+  reviewer?: { name: string; url: string };
   slug: string;
   title: string;
   excerpt: string;

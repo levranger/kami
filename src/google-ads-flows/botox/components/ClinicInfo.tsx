@@ -3,14 +3,7 @@ import { PrimaryOfferCta } from "./PrimaryOfferCta";
 import { PromoTerms } from "./PromoTerms";
 
 function PolicyLink({ href, label }: { href: string; label: string }) {
-  if (!href) {
-    return (
-      <span className="text-slate-400">
-        {label}
-        <span className="ml-1 text-[10px] uppercase tracking-wide">(page pending)</span>
-      </span>
-    );
-  }
+  if (!href) return null;
   return (
     <a href={href} className="text-slate-500 underline-offset-2 hover:text-slate-800 hover:underline">
       {label}
@@ -30,7 +23,7 @@ export function ClinicInfo({ onRequest }: ClinicInfoProps) {
     <section className="border-t border-slate-100 bg-white px-4 py-14">
       <div className="mx-auto max-w-xl text-center">
         <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-          Request your Botox appointment
+          Start with a personalized consultation
         </h2>
         <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-slate-600">
           Tell us your preferred time for {botoxOffer.productName} at {formatOfferPrice()} — our team

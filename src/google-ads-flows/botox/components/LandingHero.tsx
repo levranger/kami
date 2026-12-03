@@ -8,7 +8,6 @@ import {
   GOOGLE_REVIEWS_URL,
 } from "../lib/botoxOffer";
 import { PrimaryOfferCta } from "./PrimaryOfferCta";
-import { PromoTerms } from "./PromoTerms";
 
 interface LandingHeroProps {
   /** Starts the on-site appointment-request flow. */
@@ -31,19 +30,19 @@ export function LandingHero({ onRequest }: LandingHeroProps) {
 
         {/* Headline */}
         <h1 className="mb-3 text-3xl font-bold tracking-tight text-slate-900 md:text-5xl">
-          Look refreshed, not overdone
+          Softer lines. Still you.
         </h1>
 
         {/* Offer */}
         <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-4 py-1.5 text-sm font-semibold text-amber-800">
-          Limited-Time {botoxOffer.productName} — {botoxOffer.currency}
-          {botoxOffer.pricePerUnit}/unit
+          Personalized {botoxOffer.productName} in Aventura
         </div>
 
         {/* Supporting Copy */}
         <p className="mx-auto mb-4 max-w-xl text-base text-slate-600 md:text-lg">
-          Personalized wrinkle-relaxer treatments with natural-looking results. Treatment
-          plan tailored by {provider.name}, {provider.credential}.
+          A personalized approach to softening expression lines, with your facial movement
+          and goals in mind. Meet {provider.name}, {provider.credential}, to discuss a plan
+          under medical supervision.
         </p>
 
         {/* Social Proof — clickable, links to the clinic's Google listing */}
@@ -69,7 +68,7 @@ export function LandingHero({ onRequest }: LandingHeroProps) {
           <p className="text-xs text-slate-400">
             Request your appointment — our team confirms your time by text or call.
           </p>
-          <PromoTerms variant="compact" />
+          <p className="text-xs text-slate-500">Individual results vary. Treatment suitability and dosing are assessed at consultation.</p>
         </div>
 
         {/* Trust Items */}

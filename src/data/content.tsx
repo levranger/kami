@@ -5,6 +5,8 @@ import type {
   FAQEntry,
 } from "@/types";
 import Link from "next/link";
+import { applySeoBlogUpdates } from "./seoBlogUpdates";
+import { applySeoServiceUpdates } from "./seoServiceOverrides";
 import { treatments } from "./treatments";
 import { BOOKING_URL, SPLENDOR_X_IMAGE, DEFAULT_OG_IMAGE, INSTAGRAM_URL, FACEBOOK_URL, TIKTOK_URL } from "./constants";
 import { laserVsWaxingBody } from "./blog/laser-vs-waxing";
@@ -390,7 +392,7 @@ const ABOUT_BODY_OVERRIDES: Record<string, React.ReactNode> = {
 export const servicePages: ServicePageContent[] = treatments.map((t) => {
   const seo = seoMap[t.slug];
   const canonicalPath = getServiceUrl(t.slug);
-  return {
+  return applySeoServiceUpdates({
     ...t,
     seo: {
       title: seo?.title ?? `${t.title} Aventura | Kami Aesthetics`,
@@ -403,7 +405,7 @@ export const servicePages: ServicePageContent[] = treatments.map((t) => {
     relatedSlugs: relatedMap[t.slug] ?? [],
     ctaHeadline: ctaMap[t.slug]?.headline ?? `Ready for ${t.title}?`,
     ctaSubtext: ctaMap[t.slug]?.subtext ?? `Book your ${t.title.toLowerCase()} consultation today.`,
-  };
+  });
 });
 
 // ─── $149 New Client Offer ───
@@ -413,10 +415,10 @@ export const newClientOffer: Promotion = {
   title: "$149 Must-Have Laser Package",
   headline: "Your First Laser Session — Just $149",
   description:
-    "Experience the Lumenis Splendor X difference with our introductory laser hair removal package. Choose any combination of three popular areas and discover why our clients never go back to waxing.",
+    "Experience the Lumenis Splendor X difference with our introductory laser hair removal package. One session of Full Brazilian, underarms and half legs for first-time clients only. No substitutions. Shave before your visit; do not wax or sugar.",
   price: "$149",
-  priceNote: "Regular value $350+",
-  areas: ["Bikini Line", "Underarms", "Half Legs"],
+  priceNote: "Individual sessions total $289",
+  areas: ["Full Brazilian", "Underarms", "Half Legs"],
   cta: "Claim Your $149 Package",
   ctaUrl: BOOKING_URL,
   highlight: true,
@@ -426,7 +428,7 @@ export const newClientOffer: Promotion = {
 // ─── Homepage FAQs ───
 export const homepageFAQs: FAQEntry[] = [
   { question: "What treatments does Kami Aesthetics offer?", answer: "Kami Aesthetics is a medical aesthetics studio in Aventura, FL offering laser and light treatments (laser hair removal, IPL photofacial, ResurFX skin resurfacing), injectables (Botox and dermal fillers), PRP therapy, IV therapy, and medical weight loss. Every treatment is performed with medical-grade technology in a boutique spa environment.", category: "General" },
-  { question: "Where is Kami Aesthetics located?", answer: "We are located at 2999 NE 191st St, Floor 9, Aventura, FL 33180. We serve clients from Aventura, Hallandale Beach, Sunny Isles Beach, North Miami Beach, Bal Harbour, and the surrounding Miami-Dade and Broward County areas.", category: "General" },
+  { question: "Where is Kami Aesthetics located?", answer: "We are located at 2999 NE 191st St, Suite 906, Aventura, FL 33180. We serve clients from Aventura, Hallandale Beach, Sunny Isles Beach, North Miami Beach, Bal Harbour, and the surrounding Miami-Dade and Broward County areas.", category: "General" },
   { question: "What is Botox and what does it treat?", answer: "Botox is a purified protein that temporarily relaxes targeted facial muscles to smooth dynamic wrinkles. It is most commonly used for forehead lines, frown lines (the 11s), and crow's feet. Treatments take about 15 minutes with no downtime, and results typically last 3–4 months.", category: "Injectables" },
   { question: "How do dermal fillers work?", answer: "Dermal fillers use hyaluronic acid to restore lost volume, enhance facial contours, and smooth deep folds. Common treatment areas include the lips, cheeks, jawline, and under-eyes. Results are visible immediately and last 6–18 months depending on the area and product used.", category: "Injectables" },
   { question: "What is IPL photofacial and what does it help with?", answer: "IPL (Intense Pulsed Light) photofacial uses broad-spectrum light to target pigmentation, sun damage, rosacea, and broken capillaries. We use the Lumenis Stellar M22, one of the most advanced IPL platforms available. A series of 3–5 treatments produces clear, more even-toned skin with minimal downtime.", category: "Skin" },
@@ -987,7 +989,7 @@ export const blogPosts: BlogPost[] = [
       },
       {
         question: "Where can I get peptide therapy in Aventura FL?",
-        answer: "Kami Aesthetics, located at 2999 NE 191st St Floor 9 Aventura FL 33180, is preparing to offer peptide therapy as the FDA reclassification is finalized. Book a consultation to learn more.",
+        answer: "Kami Aesthetics, located at 2999 NE 191st St, Suite 906, Aventura, FL 33180, is preparing to offer peptide therapy as the FDA reclassification is finalized. Book a consultation to learn more.",
       },
     ],
     seo: {
@@ -1497,7 +1499,7 @@ export const blogPosts: BlogPost[] = [
       keywords: ["medical weight loss", "medically supervised weight loss", "weight loss program aventura", "glp-1 weight loss", "medical weight loss clinic"],
     },
   },
-];
+].map(applySeoBlogUpdates);
 
 // ─── Site-wide SEO Config ───
 export const siteSEO = {
@@ -1505,11 +1507,11 @@ export const siteSEO = {
   baseUrl: BASE_URL,
   defaultOgImage: `${BASE_URL}${DEFAULT_OG_IMAGE}`,
   homeSEO: {
-    title: "Kami Aesthetics | Med Spa in Aventura, FL",
+    title: "Kami Aesthetics | Laser Hair Removal & Med Spa Aventura FL",
     description:
-      "Medical aesthetics & med spa in Aventura, FL. Laser treatments, skin rejuvenation, Botox, fillers, IPL & more. Powered by Lumenis Splendor X. Free consult.",
+      "Premium laser hair removal & aesthetic treatments in Aventura, FL. Lumenis Splendor X — safe for all skin types. Botox, fillers, IPL, ResurFX. Free consult",
     canonical: BASE_URL,
-    keywords: ["med spa aventura", "medical aesthetics aventura", "botox aventura", "dermal fillers aventura", "skin rejuvenation aventura", "kami aesthetics"],
+    keywords: ["med spa aventura", "laser hair removal aventura", "botox aventura", "dermal fillers aventura", "splendor x miami", "kami aesthetics"],
   },
 };
 
@@ -1524,7 +1526,7 @@ export const localBusinessSchema = {
   telephone: "+19544697153",
   address: {
     "@type": "PostalAddress",
-    streetAddress: "2999 NE 191st St 906 Floor 9",
+    streetAddress: "2999 NE 191st St, Suite 906",
     addressLocality: "Aventura",
     addressRegion: "FL",
     postalCode: "33180",
@@ -1535,13 +1537,13 @@ export const localBusinessSchema = {
     {
       "@type": "OpeningHoursSpecification",
       dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
-      opens: "09:00",
-      closes: "19:00",
+      opens: "10:00",
+      closes: "18:00",
     },
   ],
-  image: SPLENDOR_X_IMAGE,
+  image: `${BASE_URL}/images/splendor-x-laser.png`,
   priceRange: "$$",
-  areaServed: { "@type": "City", name: "Aventura" },
+  areaServed: ["Aventura", "Sunny Isles Beach", "Hallandale Beach", "North Miami Beach", "Golden Beach", "Bal Harbour", "Surfside"].map(name => ({ "@type": "City", name })),
   sameAs: [
     INSTAGRAM_URL,
     FACEBOOK_URL,

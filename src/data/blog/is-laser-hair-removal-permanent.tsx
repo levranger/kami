@@ -126,5 +126,6 @@ export const isLaserPermanentBody = (
     <p>
       It is not 100 percent permanent in the absolute sense, and any clinic that promises 100 percent permanent removal forever is overselling. What it is, when performed correctly with the right technology by an experienced provider, is one of the most genuinely life-improving aesthetic treatments available. The freedom from shaving, the elimination of ingrown hairs, the time saved over decades, and the confidence of consistently smooth skin add up to a return on investment that is hard to match anywhere else in aesthetic medicine.
     </p>
+    <p>Planning treatment locally? Explore <Link href="/services/lasers/laser-hair-removal">laser hair removal in Aventura</Link>, compare <Link href="/blog/laser-hair-removal-cost">laser hair removal cost</Link> and learn <Link href="/blog/does-laser-hair-removal-hurt">whether laser hair removal hurts</Link>.</p>
   </>
 );

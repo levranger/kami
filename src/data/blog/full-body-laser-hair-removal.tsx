@@ -98,5 +98,6 @@ export const fullBodyLaserHairRemovalBody = (
     <p>
       Kami Aesthetics offers <Link href="/services/lasers/laser-hair-removal" className="text-gold hover:text-gold-dark transition-colors">laser hair removal packages</Link> designed around each patient's individual skin and hair profile, with transparent pricing and treatment plans that account for the real variation between body areas. Full body laser is a genuine commitment, but for the right patient it is one of the most genuinely life-improving aesthetic investments available.
     </p>
+    <p>Planning treatment locally? Explore <Link href="/services/lasers/laser-hair-removal">laser hair removal in Aventura</Link>, compare <Link href="/blog/laser-hair-removal-cost">laser hair removal cost</Link> and learn <Link href="/blog/does-laser-hair-removal-hurt">whether laser hair removal hurts</Link>.</p>
   </>
 );

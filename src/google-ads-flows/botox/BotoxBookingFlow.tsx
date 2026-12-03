@@ -5,7 +5,6 @@ import { useAttributionTracking } from "./hooks/useAttributionTracking";
 import { botoxAnalytics } from "./lib/analytics";
 import { LandingHero } from "./components/LandingHero";
 import { OfferSection } from "./components/OfferSection";
-import { BeforeAfterGallery } from "./components/BeforeAfterGallery";
 import { ProviderCredibility } from "./components/ProviderCredibility";
 import { TrustSection } from "./components/TrustSection";
 import { SafetyInformation } from "./components/SafetyInformation";
@@ -25,6 +24,10 @@ import { BotoxRequestFlow } from "./BotoxRequestFlow";
 export function BotoxBookingFlow() {
   const attribution = useAttributionTracking();
   const [showRequest, setShowRequest] = useState(false);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("request") === "1") setShowRequest(true);
+  }, []);
   const hasFiredLandingViewRef = useRef(false);
 
   // Fire botox_landing_view exactly once on mount, before the CTA can be
@@ -63,7 +66,6 @@ export function BotoxBookingFlow() {
     <div className="min-h-screen bg-slate-50 pb-28 md:pb-0">
       <LandingHero onRequest={startRequest} />
       <OfferSection onRequest={startRequest} />
-      <BeforeAfterGallery />
       <ProviderCredibility />
       <TrustSection />
       <SafetyInformation />

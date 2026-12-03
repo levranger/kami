@@ -138,7 +138,7 @@ export function buildTeamMemberPersonSchema(member: TeamMember) {
       url: TEAM_BASE_URL,
       address: {
         "@type": "PostalAddress",
-        streetAddress: "2999 NE 191st St, Floor 9",
+        streetAddress: "2999 NE 191st St, Suite 906",
         addressLocality: "Aventura",
         addressRegion: "FL",
         postalCode: "33180",

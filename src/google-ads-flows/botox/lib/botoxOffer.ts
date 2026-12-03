@@ -58,9 +58,9 @@ export const botoxOffer: BotoxOfferConfig = {
  */
 export const BOTOX_REQUEST_META = {
   service: "Botox Cosmetic",
-  offer: "$10/unit Botox Promotion",
+  offer: "Personalized Botox consultation",
   source: "botox_landing_page",
-  campaign: "botox_10_unit",
+  campaign: "botox_consultation",
 } as const;
 
 /** Optional "what would you like to treat?" options for request step 3. Optional field. */
@@ -198,7 +198,7 @@ export function buildPromoTerms(): string[] {
   if (botoxOffer.minimumUnits != null) lines.push(`${botoxOffer.minimumUnits}-unit minimum.`);
 
   const exp = formatExpiration();
-  lines.push(exp ? `Valid through ${exp}.` : "Valid for a limited time.");
+  if (exp) lines.push(`Valid through ${exp}.`);
 
   if (botoxOffer.eligibleAreas && botoxOffer.eligibleAreas.length > 0) {
     lines.push(`Eligible areas: ${botoxOffer.eligibleAreas.join(", ")}.`);

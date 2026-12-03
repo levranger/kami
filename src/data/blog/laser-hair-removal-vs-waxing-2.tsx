@@ -122,5 +122,6 @@ export const laserVsWaxing2Body = (
     <p>
       A consultation with a qualified clinic can help clarify what your specific case would look like, including how many sessions you would likely need and what realistic outcomes to expect. For most patients, that conversation alone is what makes the decision feel obvious in one direction or the other.
     </p>
+    <p>Planning treatment locally? Explore <Link href="/services/lasers/laser-hair-removal">laser hair removal in Aventura</Link>, compare <Link href="/blog/laser-hair-removal-cost">laser hair removal cost</Link> and learn <Link href="/blog/does-laser-hair-removal-hurt">whether laser hair removal hurts</Link>.</p>
   </>
 );

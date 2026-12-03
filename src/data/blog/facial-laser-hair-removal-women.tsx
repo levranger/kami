@@ -100,5 +100,6 @@ export const facialLaserHairRemovalWomenBody = (
     <p>
       At Kami Aesthetics, <Link href="/services/lasers/laser-hair-removal" className="text-gold hover:text-gold-dark transition-colors">facial laser hair removal</Link> consultations are designed to identify your specific hair type, skin tone, and hormonal considerations before designing a treatment plan. The goal is always a realistic, honest conversation about what you can expect rather than a package sold on promises that may not match your individual situation.
     </p>
+    <p>For local treatment options, see <Link href="/services/lasers/facial-hair-removal">facial laser hair removal in Aventura</Link>.</p>
   </>
 );

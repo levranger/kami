@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import { BOOKING_URL } from "@/data/constants";
 
-const LASER_COST = 1200;
+import { LASER_PRICES, formatPrice } from "@/data/laserPricing";
 
 function Stepper({
   label, value, onDecrement, onIncrement, display,
@@ -35,7 +35,10 @@ function Stepper({
   );
 }
 
-export default function SavingsCalculator() {
+export default function SavingsCalculator({ defaultArea = "underarms" }: { defaultArea?: string }) {
+  const [areaId, setAreaId] = useState(defaultArea);
+  const area = LASER_PRICES.find(row => row.id === areaId) ?? LASER_PRICES[6];
+  const laserCost = area.package;
   const [method, setMethod] = useState<"waxing" | "shaving" | "both">("waxing");
   const [waxSessions, setWaxSessions] = useState(1);
   const [waxCost, setWaxCost] = useState(60);
@@ -45,7 +48,7 @@ export default function SavingsCalculator() {
   const waxingTotal = ["waxing", "both"].includes(method) ? waxSessions * waxCost * 12 * years : 0;
   const shavingTotal = ["shaving", "both"].includes(method) ? shavingCost * 12 * years : 0;
   const currentTotal = waxingTotal + shavingTotal;
-  const savings = currentTotal - LASER_COST;
+  const savings = currentTotal - laserCost;
 
   return (
     <div className="border-2 border-gold rounded-sm p-6 md:p-8 bg-white">
@@ -139,6 +142,8 @@ export default function SavingsCalculator() {
         </div>
       </div>
 
+      <div className="mt-6"><label htmlFor="laser-price-area" className="block font-inter text-sm font-semibold mb-2">Compare a six-session package</label><select id="laser-price-area" value={areaId} onChange={event => setAreaId(event.target.value)} className="w-full border border-warm-border p-3 bg-white text-sm">{LASER_PRICES.map(row => <option key={row.id} value={row.id}>{row.label} — {formatPrice(row.package)}</option>)}</select><p className="font-inter text-xs text-warm-gray mt-2">Compare your shaving or waxing costs for the same area. This estimate covers six laser sessions; extra sessions and maintenance are not included. Results and total treatment needs vary.</p></div>
+
       {/* Results */}
       <div className="mt-8 bg-[#1A1A1A] rounded-sm p-6 space-y-3">
         <div className="flex justify-between font-inter text-sm text-white/70">
@@ -146,13 +151,13 @@ export default function SavingsCalculator() {
           <span>${currentTotal.toLocaleString()}</span>
         </div>
         <div className="flex justify-between font-inter text-sm text-white/70">
-          <span>Laser package (one-time)</span>
-          <span>${LASER_COST.toLocaleString()}</span>
+          <span>{area.label}: 6 sessions</span>
+          <span>${laserCost.toLocaleString()}</span>
         </div>
         <div className="border-t border-white/10 pt-3">
           {savings > 0 ? (
             <>
-              <p className="font-inter text-xs text-white/50 uppercase tracking-widest mb-1">You save</p>
+              <p className="font-inter text-xs text-white/50 uppercase tracking-widest mb-1">Estimated difference</p>
               <p className="font-playfair text-4xl font-bold text-gold">
                 ${savings.toLocaleString()}
               </p>
@@ -160,7 +165,7 @@ export default function SavingsCalculator() {
             </>
           ) : (
             <p className="font-inter text-sm text-white/60">
-              Adjust your inputs — laser pays off quickly with regular waxing or shaving.
+              For these inputs, the six-session laser package costs {formatPrice(Math.abs(savings))} more than your current method over this period.
             </p>
           )}
         </div>

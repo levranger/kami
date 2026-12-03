@@ -140,5 +140,6 @@ export const brazilianLaserGuideBody = (
     <p>
       Brazilian laser hair removal is one of the most genuinely life-improving aesthetic treatments available. The combination of permanent results, freedom from ongoing maintenance, and the elimination of chronic ingrown hairs is one that the vast majority of patients describe as well worth the upfront investment. The hesitation most people feel before their first session is rarely matched by anything but relief and satisfaction afterward.
     </p>
+    <p>Planning treatment locally? Explore <Link href="/services/lasers/laser-hair-removal">laser hair removal in Aventura</Link>, compare <Link href="/blog/laser-hair-removal-cost">laser hair removal cost</Link> and read our guide: <Link href="/blog/does-laser-hair-removal-hurt">does laser hair removal hurt</Link>.</p>
   </>
 );

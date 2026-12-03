@@ -89,7 +89,8 @@ export async function submitBotoxRequest(
     body: JSON.stringify({ kind: "promo_request", requestId, ...input }),
   });
 
-  if (!res.ok) throw new Error(`Botox request API error: ${res.status}`);
+  const result = await res.json();
+  if (!res.ok || result.success !== true) throw new Error(`Botox request API error: ${res.status}`);
 
   return { requestId };
 }
