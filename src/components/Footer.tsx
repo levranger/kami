@@ -8,7 +8,7 @@ const companyLinks = [
   { label: "About Us", href: "#why-choose" },
   { label: "Our Team", href: "/team" },
   { label: "Specials", href: "#specials" },
-  { label: "Results", href: "#gallery" },
+  { label: "Treatments", href: "#gallery" },
   { label: "FAQ", href: "/faq" },
   { label: "Contact", href: "#contact" },
 ];

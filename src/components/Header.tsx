@@ -6,7 +6,7 @@ import { navCategories, navServices } from "@/data/nav-services";
 import { HeaderNav, HeaderMobile } from "./HeaderClient";
 
 const anchorLinks = [
-  { label: "Results", href: "#gallery" },
+  { label: "Treatments", href: "#gallery" },
   { label: "About", href: "#why-choose" },
   { label: "Contact", href: "#contact" },
 ];

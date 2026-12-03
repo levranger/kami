@@ -5,12 +5,12 @@ import AppImage from "@/components/AppImage";
 // Switch src values to Cloudinary public IDs (e.g. "kami/gallery-ipl-full-face")
 // once NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME is set and images are uploaded.
 const galleryItems = [
-  { id: 1, area: "Upper Lip", label: "Laser Hair Removal", image: "gallery-laser-upper-lip_hfuwpt", altText: "Before and after laser hair removal results on upper lip area showing smooth, hair-free skin" },
-  { id: 2, area: "Full Face", label: "IPL Photofacial", image: "gallery-ipl-full-face_lksa5x", altText: "Before and after IPL photofacial results on full face showing reduced sun damage and even skin tone" },
-  { id: 3, area: "Jawline", label: "Dermal Fillers", image: "gallery-fillers-jawline_yqf3u0", altText: "Before and after dermal filler results on jawline showing improved contour and definition" },
-  { id: 4, area: "Forehead", label: "Botox", image: "gallery-botox-forehead_xzau0g", altText: "Before and after Botox results on forehead showing smoothed wrinkles and natural expression" },
-  { id: 5, area: "Arms", label: "Laser Hair Removal", image: "gallery-laser-arms_z10j9u", altText: "Before and after laser hair removal results on arms showing smooth, hair-free skin" },
-  { id: 6, area: "Skin Texture", label: "ResurFX", image: "gallery-resurfx-skin-texture_dcdhrz", altText: "Before and after ResurFX fractional laser results showing improved skin texture and reduced scarring" },
+  { id: 1, area: "Upper Lip", label: "Laser Hair Removal", image: "gallery-laser-upper-lip_hfuwpt", altText: "Illustrative image: Laser hair removal on the upper lip" },
+  { id: 2, area: "Full Face", label: "IPL Photofacial", image: "gallery-ipl-full-face_lksa5x", altText: "Illustrative image: IPL photofacial on the full face" },
+  { id: 3, area: "Jawline", label: "Dermal Fillers", image: "gallery-fillers-jawline_yqf3u0", altText: "Illustrative image: Dermal filler for the jawline" },
+  { id: 4, area: "Forehead", label: "Botox", image: "gallery-botox-forehead_xzau0g", altText: "Illustrative image: Botox for forehead lines" },
+  { id: 5, area: "Arms", label: "Laser Hair Removal", image: "gallery-laser-arms_z10j9u", altText: "Illustrative image: Laser hair removal on the arms" },
+  { id: 6, area: "Skin Texture", label: "ResurFX", image: "gallery-resurfx-skin-texture_dcdhrz", altText: "Illustrative image: ResurFX for skin texture" },
 ];
 
 export default function Gallery() {
@@ -20,16 +20,16 @@ export default function Gallery() {
         <div className="text-center mb-14">
           <div className="flex items-center justify-center gap-3 mb-4">
             <div className="h-px w-8 bg-gold" aria-hidden="true" />
-            <span className="font-inter text-xs tracking-[0.3em] uppercase text-gold font-medium">Real Results</span>
+            <span className="font-inter text-xs tracking-[0.3em] uppercase text-gold font-medium">Our Treatments</span>
             <div className="h-px w-8 bg-gold" aria-hidden="true" />
           </div>
-          <h2 id="gallery-heading" className="font-playfair text-3xl md:text-4xl font-bold text-[#1A1A1A]">Before &amp; After</h2>
+          <h2 id="gallery-heading" className="font-playfair text-3xl md:text-4xl font-bold text-[#1A1A1A]">Treatments We Offer</h2>
           <p className="font-inter text-warm-gray mt-3 max-w-md mx-auto text-sm leading-relaxed">
-            See the transformative results our clients experience with our premium treatments.
+            A look at the treatments we offer at our Aventura clinic. Images are illustrative, not client results.
           </p>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-5 max-w-5xl mx-auto" role="list" aria-label="Before and after treatment results gallery">
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-5 max-w-5xl mx-auto" role="list" aria-label="Treatments we offer">
           {galleryItems.map((item) => (
             <figure key={item.id} className="relative rounded-sm overflow-hidden group" role="listitem">
               <div className="aspect-[4/3] relative">

@@ -1,5 +1,4 @@
 import type { Treatment } from "@/types";
-import { BA_IMAGES } from "./constants";
 
 export const treatments: Treatment[] = [
   {
@@ -110,16 +109,6 @@ export const treatments: Treatment[] = [
     ],
     uniqueSections: [
       {
-        type: "before-after",
-        title: "Real Before & After Results",
-        subtitle: "See the dramatic improvements our clients experience with IPL Stellar M22 treatments",
-        beforeAfterPairs: [
-          { area: "Sun Damage — Full Face", before: "Visible sun spots, uneven pigmentation, dull complexion", after: "Clear, even skin tone with dramatically reduced dark spots after 3 sessions", image: BA_IMAGES.iplSunspots },
-          { area: "Rosacea — Cheeks & Nose", before: "Persistent redness, visible blood vessels, flushing episodes", after: "Significantly reduced redness and vascular lesions after 4 sessions", image: BA_IMAGES.iplRosacea },
-          { area: "Age Spots — Hands", before: "Multiple brown spots and uneven pigmentation on hands", after: "Clearer, more youthful-looking hands with minimal pigmentation", image: BA_IMAGES.iplHands },
-        ],
-      },
-      {
         type: "technology",
         title: "Stellar M22 Technology",
         subtitle: "The Most Advanced IPL Platform in the World",
@@ -162,16 +151,6 @@ export const treatments: Treatment[] = [
       { q: "How many sessions are recommended?", a: "Most clients benefit from 3–5 sessions spaced 4–6 weeks apart, depending on the concern being treated and desired results." },
     ],
     uniqueSections: [
-      {
-        type: "before-after",
-        title: "Real Before & After Results",
-        subtitle: "See the transformative results our clients achieve with ResurFX fractional laser treatments",
-        beforeAfterPairs: [
-          { area: "Acne Scars — Cheeks", before: "Visible pitted acne scars, rough texture, uneven skin surface", after: "Significantly smoother skin with reduced scarring after 4 sessions", image: BA_IMAGES.resurfxAcneScars },
-          { area: "Stretch Marks — Abdomen", before: "Visible white and red stretch marks from pregnancy or weight changes", after: "Dramatically faded stretch marks with improved skin texture after 5 sessions", image: BA_IMAGES.resurfxStretchMarks },
-          { area: "Fine Lines — Eyes & Forehead", before: "Visible fine lines, uneven texture, early signs of aging around eyes", after: "Smoother, more refined skin with reduced wrinkles and improved elasticity", image: BA_IMAGES.resurfxFineLines },
-        ],
-      },
       {
         type: "process-steps",
         title: "Your ResurFX Journey",

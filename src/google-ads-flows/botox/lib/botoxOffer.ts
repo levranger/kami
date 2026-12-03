@@ -143,15 +143,12 @@ export const POLICY_LINKS = {
 /**
  * Clinic identity block for this landing page.
  *
- * NOTE: the campaign brief specifies "Suite 906 / Miami, FL 33180". The
- * site-wide constant `ADDRESS` in src/data/constants.ts uses
- * "Floor 9 / Aventura, FL 33180". TODO: confirm which address string is correct
- * for the paid campaign and reconcile the two.
+ * Matches the Google Business Profile: 2999 NE 191st St, Suite 906, Aventura, FL 33180.
  */
 export const clinicInfo = {
   name: "Kami Aesthetics",
   addressLine1: "2999 NE 191st St, Suite 906",
-  addressLine2: "Miami, FL 33180",
+  addressLine2: "Aventura, FL 33180",
   phone: PHONE_NUMBER,
   phoneHref: PHONE_HREF,
   mapsUrl: MAPS_URL,

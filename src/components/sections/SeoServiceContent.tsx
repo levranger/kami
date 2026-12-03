@@ -7,8 +7,6 @@ import { BOOKING_URL, MAPS_URL, PHONE_HREF, PHONE_NUMBER } from "@/data/constant
 import LaserPricingTable from "./LaserPricingTable";
 import SavingsCalculator from "@/components/SavingsCalculator";
 import TechnologySection from "./TechnologySection";
-import BeforeAfterSection from "./BeforeAfterSection";
-import { iplResults } from "@/data/iplResults";
 import ServiceFAQ from "./ServiceFAQ";
 
 export type SeoServiceSlug = "laser-hair-removal" | "ipl-treatments" | "facial-hair-removal";
@@ -56,7 +54,6 @@ export default function SeoServiceContent({ slug }: { slug: SeoServiceSlug }) {
       {section("4")}
       <Copy lines={briefContent["ipl-treatments"].sections["5"].slice(0,1)} />
       <ol className="list-decimal pl-6 space-y-4 font-inter text-sm md:text-base text-warm-gray mb-6">{briefContent["ipl-treatments"].sections["5"].slice(1).map(line => <li key={line}><SeoText text={line} /></li>)}</ol>
-      {iplResults.consentVerified && <BeforeAfterSection title={iplResults.title} subtitle={iplResults.subtitle} pairs={iplResults.pairs} />}
       <Copy lines={briefContent["ipl-treatments"].sections["7"].slice(0,1)} />
       <ul className="list-disc pl-6 space-y-3 font-inter text-sm md:text-base text-warm-gray mb-6">{briefContent["ipl-treatments"].sections["7"].slice(1).map(line => <li key={line}><SeoText text={line} /></li>)}</ul>
       <h2 className="font-playfair text-2xl font-bold mt-10 mb-5">IPL Photofacial Pricing</h2>
