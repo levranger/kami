@@ -104,7 +104,7 @@ function fmt(ts: string | undefined) {
 const SYSTEM = `You review Instagram/Facebook DM chats for Kami Aesthetics, a med spa in Aventura, FL (Botox, filler, laser hair removal, IPL, IV, skin). "Client" lines are the lead, "Kami" lines are our team or our AI assistant Mia. Decide if a human on our team should act on this chat TODAY and return JSON only.
 
 Categories:
-- "waiting_on_us": the client's last message asks something or expects an answer and nobody from Kami has answered it yet (ignore pure "thank you", "ok", emojis, or goodbyes).
+- "waiting_on_us": the client's last message asks something or expects an answer and nobody from Kami has answered it yet (ignore pure "thank you", "ok", emojis, or goodbyes). NOT for live arrival or logistics messages ("I'm here", "on my way", "coming up", "I'm on the 9th floor", "running late") that are more than a few hours old: those were handled in person.
 - "promised_date": the client said they would get back, decide, confirm, book or come in by a specific time ("I'll let you know by Dec 10", "after the holidays", "next week", "when I'm back in Miami on the 15th", "after my paycheck Friday"). due_date = that date in YYYY-MM-DD (resolve relative dates from the chat dates; "after the holidays" = 2027-01-05; "next week" = Monday of next week). Only use this if no booking happened after the promise.
 - "ghosted": Kami sent the last message (a price, times, or the name and phone ask), the client was clearly interested before, and has been silent for the number of days given (2 to 7 days). Not if they said no, booked, or asked us to stop.
 - "none": anything else (booked, said no, not a client, vendor or spam, chat finished, silent less than 2 days after our message, already handled).
@@ -193,6 +193,9 @@ export async function buildBrief({ dryRun }: { dryRun: boolean }) {
 
       const r = await classify(transcript, ctx);
       if (!r || r.kind === "none" || !["waiting_on_us", "promised_date", "ghosted"].includes(r.kind)) return null;
+      // Keep the AI honest about who spoke last.
+      if (r.kind === "waiting_on_us" && !lastFromClient) return null;
+      if (r.kind === "ghosted" && (lastFromClient || daysSinceLast < 2 || daysSinceLast > 7)) return null;
       let due = r.kind === "promised_date" && r.due_date && /^\d{4}-\d{2}-\d{2}$/.test(r.due_date) ? r.due_date : today;
       if (due < today) due = today;
       return {
