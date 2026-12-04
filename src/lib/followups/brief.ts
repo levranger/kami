@@ -172,6 +172,10 @@ export async function buildBrief({ dryRun }: { dryRun: boolean }) {
       if (!lastFromClient && daysSinceLast < 2 && !promiseHint.test(clientRecent)) return null;
       if (!lastFromClient && daysSinceLast > 7 && !promiseHint.test(clientRecent)) return null;
 
+      // Live arrival / logistics messages ("I'm on the 9th floor", "on my way") go stale fast.
+      const arrival = /(i'?m here|on my way|omw|coming up|running late|can'?t find|floor|parking|я на|не могу (вас )?найти|поднимаюсь|подымаюсь|еду|опаздываю|буду через|estoy aquí|voy en camino|llegando)/i;
+      if (lastFromClient && hoursSinceLast > 6 && arrival.test(last.body ?? "") && (last.body ?? "").length < 120) return null;
+
       reviewed++;
       const contact = await getContact(c.contactId).catch(() => null);
       const tags = contact?.tags ?? c.tags ?? [];
