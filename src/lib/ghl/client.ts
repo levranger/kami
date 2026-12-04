@@ -98,3 +98,7 @@ export async function createTask(contactId: string, task: { title: string; body:
     body: JSON.stringify({ ...task, completed: false }),
   });
 }
+
+export async function deleteTask(contactId: string, taskId: string) {
+  return ghl<unknown>(`/contacts/${contactId}/tasks/${taskId}`, { method: "DELETE", version: "2021-07-28" });
+}

@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
 import { buildBrief, renderEmail } from "@/lib/followups/brief";
+import { createTask, deleteTask } from "@/lib/ghl/client";
+
+const LEV_USER_ID = "wBKqXu9HwO40OhcTCkBM";
 
 // Morning follow-up brief. Vercel Cron calls this with "Authorization: Bearer <CRON_SECRET>".
 // Manual run: GET /api/cron/morning-brief?dry=1 with the same header returns the list
@@ -18,6 +21,38 @@ export async function GET(req: Request) {
   }
   const url = new URL(req.url);
   const dryRun = url.searchParams.get("dry") === "1";
+
+  // Cleanup of a test task: ?cleanup=<contactId>:<taskId>
+  const cleanup = url.searchParams.get("cleanup");
+  if (cleanup) {
+    const [contactId, taskId] = cleanup.split(":");
+    await deleteTask(contactId, taskId);
+    return NextResponse.json({ ok: true, deleted: taskId });
+  }
+
+  // Test mode: one real task (assigned to Lev, not recorded) + the email to Lev only.
+  if (url.searchParams.get("test") === "1") {
+    const brief = await buildBrief({ dryRun: true });
+    const email = renderEmail(brief);
+    const it = brief.items.find((i) => i.kind === "ghosted") ?? brief.items[0];
+    let task: unknown = null;
+    if (it) {
+      const label = it.kind === "waiting_on_us" ? "Waiting on us" : it.kind === "promised_date" ? "Promised to get back" : "Follow up (went quiet)";
+      task = await createTask(it.contactId, {
+        title: `[TEST] ${label}: ${it.name}`,
+        body: `${it.reason}\n\nTheir last message: "${it.lastClientMessage}"\n\nSuggested reply (${it.language}):\n${it.suggestedReply}\n\nTEST task from the morning follow-up brief. Safe to delete.`,
+        dueDate: `${it.dueDate}T21:00:00.000Z`,
+        assignedTo: LEV_USER_ID,
+      });
+    }
+    const r = await new Resend(process.env.RESEND_API_KEY).emails.send({
+      from: `Kami Follow ups <${process.env.BOOKING_FROM_EMAIL ?? "bookings@kamiaesthetics.com"}>`,
+      to: ["levranger@gmail.com"],
+      subject: `[TEST] ${email.subject}`,
+      html: email.html,
+    });
+    return NextResponse.json({ ok: true, test: true, contactId: it?.contactId, name: it?.name, task, emailError: r.error ?? null, emailId: r.data?.id ?? null });
+  }
   if (!dryRun && process.env.MORNING_BRIEF_ENABLED !== "true") {
     return NextResponse.json({ ok: true, skipped: "MORNING_BRIEF_ENABLED is not true" });
   }
