@@ -96,7 +96,6 @@ export type AppointmentSummary = {
   staff: string[];
   date: string | null;
   time: string | null;
-  total: string | null;
 };
 
 /**
@@ -127,5 +126,5 @@ export async function findUpcoming(phone: string, lastName: string): Promise<App
       return d.toISOString().slice(0, 10) >= today;
     })
     .slice(0, 5)
-    .map((r) => ({ services: r.services, staff: r.staff, date: r.appt_date, time: r.appt_time, total: r.total }));
+    .map((r) => ({ services: r.services, staff: r.staff, date: r.appt_date, time: r.appt_time }));
 }
