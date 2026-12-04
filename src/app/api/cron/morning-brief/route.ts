@@ -57,6 +57,20 @@ export async function GET(req: Request) {
     return NextResponse.json({ ok: true, skipped: "MORNING_BRIEF_ENABLED is not true" });
   }
 
+  // Vercel Cron runs in UTC, so vercel.json schedules two slots (14:45 and 15:45 UTC).
+  // Only the one that lands at 10 AM New York time does the work, which keeps the
+  // send at 10:45 AM local through daylight saving changes.
+  const fromCron = !!process.env.CRON_SECRET && auth === `Bearer ${process.env.CRON_SECRET}`;
+  if (fromCron && !dryRun) {
+    const nyHour = Number(
+      new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(new Date()),
+    );
+    if (nyHour !== 10) {
+      console.log(`[morning-brief] skipped slot, New York hour is ${nyHour}`);
+      return NextResponse.json({ ok: true, skipped: `New York hour is ${nyHour}, not 10` });
+    }
+  }
+
   try {
     const brief = await buildBrief({ dryRun });
     const email = renderEmail(brief);
