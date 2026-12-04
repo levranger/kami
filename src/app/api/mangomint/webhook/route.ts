@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { parseMangomintEvent } from "@/lib/mangomint/parse";
 import { logEvent, upsertAppointment } from "@/lib/mangomint/store";
+import { classifyMangomintEvent } from "@/lib/mangomint/classify";
 
 // Receives Mangomint webhooks (appointment created/updated/deleted, sale
 // completed), stores them, and forwards the raw event to GoHighLevel.
@@ -9,7 +10,7 @@ import { logEvent, upsertAppointment } from "@/lib/mangomint/store";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-async function forwardToGHL(raw: string) {
+async function forwardToGHL(body: string) {
   const url = process.env.GHL_WEBHOOK_URL;
   if (!url) return;
   const controller = new AbortController();
@@ -18,7 +19,7 @@ async function forwardToGHL(raw: string) {
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: raw,
+      body,
       signal: controller.signal,
     });
     if (!res.ok) console.error("[mangomint-webhook] GHL responded", res.status);
@@ -45,8 +46,13 @@ export async function POST(req: Request) {
   }
 
   const parsed = parseMangomintEvent(payload);
+  const event = classifyMangomintEvent(payload);
   console.log("[mangomint-webhook] received", JSON.stringify({
     eventType: parsed.eventType,
+    kind: event.kind,
+    cancellationType: event.cancellationType,
+    oldDateTime: event.oldDateTime,
+    newDateTime: event.newDateTime,
     appointmentId: parsed.appointmentId,
     hasPhone: Boolean(parsed.phoneDigits),
     hasLastName: Boolean(parsed.lastName),
@@ -57,7 +63,8 @@ export async function POST(req: Request) {
   // Storage and forwarding are independent: a failure in one never blocks the other.
   const results = await Promise.allSettled([
     logEvent(parsed.eventType, payload).then(() => upsertAppointment(parsed, payload)),
-    forwardToGHL(raw),
+    // GHL gets the raw event plus our plain-language kind, so workflows can branch on "kamiEvent".
+    forwardToGHL(JSON.stringify({ ...(payload as object), kamiEvent: event.kind, kamiOldDateTime: event.oldDateTime, kamiNewDateTime: event.newDateTime })),
   ]);
   if (results[0].status === "rejected") console.error("[mangomint-webhook] store failed", results[0].reason);
   else console.log("[mangomint-webhook] stored", parsed.appointmentId);
