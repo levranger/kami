@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
-import { buildBrief, renderEmail } from "@/lib/followups/brief";
+import { buildBrief, claimTodaysRun, renderEmail } from "@/lib/followups/brief";
 import { createTask, deleteTask } from "@/lib/ghl/client";
 
 const LEV_USER_ID = "wBKqXu9HwO40OhcTCkBM";
@@ -72,6 +72,12 @@ export async function GET(req: Request) {
   }
 
   try {
+    // Vercel Hobby crons fire anywhere inside the scheduled hour, so both slots can land
+    // in the 10 AM hour. Claim today's run in the database so only one goes out.
+    if (fromCron && !dryRun && !(await claimTodaysRun())) {
+      console.log("[morning-brief] already ran today, skipping");
+      return NextResponse.json({ ok: true, skipped: "already ran today" });
+    }
     const brief = await buildBrief({ dryRun });
     const email = renderEmail(brief);
     let emailed = false;

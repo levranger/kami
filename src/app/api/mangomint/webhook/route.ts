@@ -13,20 +13,24 @@ export const dynamic = "force-dynamic";
 async function forwardToGHL(body: string) {
   const url = process.env.GHL_WEBHOOK_URL;
   if (!url) return;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 3000);
-  try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body,
-      signal: controller.signal,
-    });
-    if (!res.ok) console.error("[mangomint-webhook] GHL responded", res.status);
-  } catch (err) {
-    console.error("[mangomint-webhook] GHL forward failed", err);
-  } finally {
-    clearTimeout(timer);
+  // GHL's inbound webhook is sometimes slow; give it 8s and retry once.
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+        signal: controller.signal,
+      });
+      if (res.ok) return;
+      console.error("[mangomint-webhook] GHL responded", res.status, "attempt", attempt);
+    } catch (err) {
+      console.error("[mangomint-webhook] GHL forward failed, attempt", attempt, err);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 }
 

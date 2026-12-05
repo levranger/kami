@@ -51,6 +51,17 @@ function ensureSchema() {
   return schemaReady;
 }
 
+// Returns true only for the first caller each Miami day.
+export async function claimTodaysRun(): Promise<boolean> {
+  await sql`CREATE TABLE IF NOT EXISTS morning_brief_runs (run_date text PRIMARY KEY, created_at timestamptz NOT NULL DEFAULT now())`;
+  const rows = (await sql`
+    INSERT INTO morning_brief_runs (run_date) VALUES (${todayMiami()})
+    ON CONFLICT (run_date) DO NOTHING
+    RETURNING run_date
+  `) as unknown[];
+  return rows.length > 0;
+}
+
 async function alreadyTasked(item: BriefItem): Promise<boolean> {
   await ensureSchema();
   // Same promised date already tasked, or a ghost/waiting task in the last few days.
