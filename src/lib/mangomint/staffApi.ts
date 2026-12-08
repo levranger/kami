@@ -8,6 +8,16 @@
 import { sql } from "@/lib/db";
 
 const BASE = "https://app.mangomint.com";
+// Headers the web app sends with every request; Mangomint may reject requests without them.
+const APP_HEADERS: Record<string, string> = {
+  "X-Mt-App-Version": process.env.MANGOMINT_APP_VERSION ?? "61869edb01eb63fda37377830bf0966df70934e4",
+  "X-Mt-App-Version-Timestamp": process.env.MANGOMINT_APP_VERSION_TS ?? "2026-12-07T17:22:52-08:00",
+  "X-Mt-Api-Version-Flags": "SeatPricingAware,ManualPaymentReversalAware,TXBackedRefundAware,AdditionalPayrollAccountPricingAware,FormSaveAndContinue,SubscriptionCreditsAware,OffersAware,SaleLineUuidAware,ClientAccountBalanceMembershipAware,RefundsInSaleList,GroupBookingAware,CreateEmptySaleSrcAware,RefundsAware,WebChatAware,SaleFeesAware,BookableByAgentInternalAware,GroupServicesAware,GuidanceValidationErrorsAware",
+  "X-Mt-Request-Priority": "high",
+  Origin: "https://app.mangomint.com",
+  Referer: "https://app.mangomint.com/login",
+  "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+};
 const LOCATION_ID = 1;
 const EXPRESS_DEADLINE_MINS = 1440; // matches the 24h default in Mangomint settings
 
@@ -47,11 +57,15 @@ async function signIn(): Promise<Session> {
   if (!email || !password) throw new Error("Mangomint bot credentials are not set");
   const res = await fetch(`${BASE}/api/v2/auth/login`, {
     method: "POST",
-    headers: { Accept: "application/json", "Content-Type": "application/json", "X-Mt-Auth-Token-Id": "unknown" },
-    body: JSON.stringify({ email, password, twoFactorCode: null }),
+    headers: { Accept: "application/json", "Content-Type": "application/json", "X-Mt-Auth-Token-Id": "unknown", ...APP_HEADERS },
+    body: JSON.stringify({ email: email.trim(), password, twoFactorCode: null }),
     cache: "no-store",
   });
-  if (!res.ok) throw new Error(`Mangomint sign-in failed: ${res.status}`);
+  if (!res.ok) {
+    // Error body is Mangomint's message (e.g. wrong credentials); it never contains the password.
+    const msg = (await res.text()).slice(0, 300);
+    throw new Error(`Mangomint sign-in failed: ${res.status} ${msg}`);
+  }
   const data = (await res.json()) as unknown;
   const setCookie = res.headers.get("set-cookie") ?? "";
   const m = setCookie.match(/mtSession=[^;]+/);
@@ -76,6 +90,7 @@ async function mm<T>(method: string, path: string, body?: unknown, retried = fal
       Accept: "application/json",
       "Content-Type": "application/json",
       "X-Mt-Auth-Token-Id": s.tokenId,
+      ...APP_HEADERS,
       ...(s.cookie ? { Cookie: s.cookie } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
