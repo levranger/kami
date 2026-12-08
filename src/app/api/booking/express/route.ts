@@ -32,13 +32,13 @@ type Body = {
 };
 
 // Read-only health check: signs in and looks up a client by phone.
-// GET /api/booking/express?key=...&checkPhone=5617229464
+// GET /api/booking/express?key=...&checkPhone=5617229464[&code=<2FA code from Mangomint>]
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const secret = process.env.EXPRESS_BOOKING_SECRET;
   if (!secret || url.searchParams.get("key") !== secret) return NextResponse.json({ ok: false }, { status: 401 });
   try {
-    return NextResponse.json(await checkConnection(url.searchParams.get("checkPhone") ?? ""));
+    return NextResponse.json(await checkConnection(url.searchParams.get("checkPhone") ?? "", url.searchParams.get("code") ?? undefined));
   } catch (err) {
     console.error("[express-booking] check failed", err);
     return NextResponse.json({ ok: false, error: String(err).slice(0, 200) }, { status: 500 });

@@ -51,14 +51,14 @@ function findTokenId(v: unknown, depth = 0): string | null {
 // Same request the Mangomint web app sends at sign-in. The session lives in the
 // mtSession cookie (valid ~90 days). If Mangomint ever asks for a 2FA code,
 // this fails and bookings fall back to Yeva.
-async function signIn(): Promise<Session> {
+async function signIn(twoFactorCode: string | null = null): Promise<Session> {
   const email = process.env.MANGOMINT_BOT_EMAIL;
   const password = process.env.MANGOMINT_BOT_PASSWORD;
   if (!email || !password) throw new Error("Mangomint bot credentials are not set");
   const res = await fetch(`${BASE}/api/v2/auth/login`, {
     method: "POST",
     headers: { Accept: "application/json", "Content-Type": "application/json", "X-Mt-Auth-Token-Id": "unknown", ...APP_HEADERS },
-    body: JSON.stringify({ email: email.trim(), password, twoFactorCode: null }),
+    body: JSON.stringify({ email: email.trim(), password, twoFactorCode }),
     cache: "no-store",
   });
   if (!res.ok) {
@@ -76,8 +76,12 @@ async function signIn(): Promise<Session> {
   return s;
 }
 
-/** Signs in (or reuses the session) and runs a read-only client search. */
-export async function checkConnection(phone: string) {
+/**
+ * Read-only check. With a 2FA code (typed by Lev/Yeva into the URL), signs in
+ * fresh and stores the ~90 day session; without one, reuses the stored session.
+ */
+export async function checkConnection(phone: string, twoFactorCode?: string) {
+  if (twoFactorCode) await signIn(twoFactorCode.trim());
   const clientId = await findClientByPhone(phone);
   return { ok: true, foundClient: clientId !== null };
 }
