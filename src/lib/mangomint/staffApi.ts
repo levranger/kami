@@ -21,16 +21,18 @@ const APP_HEADERS: Record<string, string> = {
 const LOCATION_ID = 1;
 const EXPRESS_DEADLINE_MINS = 1440; // matches the 24h default in Mangomint settings
 
-type Session = { tokenId: string; cookie?: string };
+type Session = { tokenId: string; cookie?: string; appInstanceId?: string };
 
 async function loadSession(): Promise<Session | null> {
   await sql`CREATE TABLE IF NOT EXISTS mangomint_staff_session (id int PRIMARY KEY, token_id text NOT NULL, cookie text, updated_at timestamptz NOT NULL DEFAULT now())`;
   const rows = (await sql`SELECT token_id, cookie FROM mangomint_staff_session WHERE id = 1`) as { token_id: string; cookie: string | null }[];
-  return rows[0] ? { tokenId: rows[0].token_id, cookie: rows[0].cookie ?? undefined } : null;
+  if (!rows[0]) return null;
+  const [tokenId, appInstanceId] = rows[0].token_id.split("|");
+  return { tokenId, appInstanceId, cookie: rows[0].cookie ?? undefined };
 }
 
 async function saveSession(s: Session) {
-  await sql`INSERT INTO mangomint_staff_session (id, token_id, cookie) VALUES (1, ${s.tokenId}, ${s.cookie ?? null})
+  await sql`INSERT INTO mangomint_staff_session (id, token_id, cookie) VALUES (1, ${s.appInstanceId ? `${s.tokenId}|${s.appInstanceId}` : s.tokenId}, ${s.cookie ?? null})
             ON CONFLICT (id) DO UPDATE SET token_id = EXCLUDED.token_id, cookie = EXCLUDED.cookie, updated_at = now()`;
 }
 
@@ -101,7 +103,12 @@ async function signIn(twoFactorCode: string | null = null): Promise<Session> {
   const data = (await res.json()) as unknown;
   const session = pairs.find((p) => p.startsWith("mtSession="));
   if (!session) throw new Error("Mangomint sign-in returned no session cookie");
-  const s = { tokenId: findTokenId(data) ?? "unknown", cookie: session };
+  const d = (data ?? {}) as Record<string, unknown>;
+  const s: Session = {
+    tokenId: typeof d.authTokenId === "string" ? d.authTokenId : findTokenId(data) ?? "unknown",
+    appInstanceId: typeof d.appInstanceId === "string" ? d.appInstanceId : undefined,
+    cookie: session,
+  };
   console.log("[mangomint-staff] signed in", JSON.stringify({ hasTokenId: s.tokenId !== "unknown", topKeys: data && typeof data === "object" ? Object.keys(data as object).slice(0, 12) : [] }));
   await saveSession(s);
   return s;
@@ -126,6 +133,7 @@ async function mm<T>(method: string, path: string, body?: unknown, retried = fal
       "Content-Type": "application/json",
       "X-Mt-Auth-Token-Id": s.tokenId,
       ...APP_HEADERS,
+      ...(s.appInstanceId ? { "X-Mt-App-Instance-Id": s.appInstanceId } : {}),
       ...(s.cookie ? { Cookie: s.cookie } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -148,7 +156,7 @@ export async function findClientByPhone(phone: string): Promise<number | null> {
     text: d, includePackages: false, includeMemberships: true, includeClientServiceSettings: true,
   });
   const list = (data.clients ?? data.results ?? data.items ?? []) as { id: number; phone?: string; mobilePhone?: string }[];
-  if (!Array.isArray(list) || list.length === 0) console.log("[mangomint-staff] client-search keys", JSON.stringify(Object.keys(data ?? {}).slice(0, 12)));
+  console.log("[mangomint-staff] client-search", JSON.stringify({ count: Array.isArray(list) ? list.length : -1, firstKeys: Array.isArray(list) && list[0] ? Object.keys(list[0]).slice(0, 25) : [] }));
   const hit = list.find((c) => digits(String(c.phone ?? c.mobilePhone ?? "")) === d) ?? null;
   return hit ? hit.id : null;
 }
