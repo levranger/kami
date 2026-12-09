@@ -47,13 +47,16 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   const secret = process.env.EXPRESS_BOOKING_SECRET;
-  if (!secret || new URL(req.url).searchParams.get("key") !== secret) {
+  const key = new URL(req.url).searchParams.get("key");
+  if (!secret || key !== secret) {
+    console.error("[express-booking] unauthorized POST", JSON.stringify({ hasKey: Boolean(key), keyLength: key?.length ?? 0 }));
     return NextResponse.json({ ok: false }, { status: 401 });
   }
 
   let b: Body;
   try {
     b = (await req.json()) as Body;
+    console.log("[express-booking] request", JSON.stringify({ keys: Object.keys(b ?? {}), hasContact: Boolean(b?.contactId), serviceId: b?.serviceId, staffId: b?.staffId, date: b?.date, time: b?.time }));
   } catch {
     return NextResponse.json({ ok: false, error: "invalid json" }, { status: 400 });
   }
