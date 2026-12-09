@@ -38,6 +38,18 @@ export async function GET(req: Request) {
   const secret = process.env.EXPRESS_BOOKING_SECRET;
   if (!secret || url.searchParams.get("key") !== secret) return NextResponse.json({ ok: false }, { status: 401 });
   try {
+    // One-off live test approved by Lev: books a fixed after-hours laser slot for
+    // Lev's own client record so Mangomint texts him the Express Booking link.
+    if (url.searchParams.get("testBooking") === "lev-2026-12-11") {
+      const r = await createExpressBooking({
+        firstName: "Lev", lastName: "Polshkov", phone: "5617229464",
+        serviceId: 53, staffId: 8, startLocal: "2026-12-11T22:00", durationMins: 45,
+        notes: "TEST by Mia automation, cancel me",
+      });
+      const a = (r.appointment ?? {}) as Record<string, unknown>;
+      console.log("[express-booking] test booking", JSON.stringify({ clientId: r.clientId, keys: Object.keys(a).slice(0, 20) }));
+      return NextResponse.json({ ok: true, clientId: r.clientId, appointmentKeys: Object.keys(a).slice(0, 20), id: a.id ?? (a.appointment as { id?: unknown } | undefined)?.id ?? null });
+    }
     return NextResponse.json(await checkConnection(url.searchParams.get("checkPhone") ?? "", url.searchParams.get("code") ?? undefined));
   } catch (err) {
     console.error("[express-booking] check failed", err);
