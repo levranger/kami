@@ -51,26 +51,57 @@ function findTokenId(v: unknown, depth = 0): string | null {
 // Same request the Mangomint web app sends at sign-in. The session lives in the
 // mtSession cookie (valid ~90 days). If Mangomint ever asks for a 2FA code,
 // this fails and bookings fall back to Yeva.
+async function loadChallengeCookies(): Promise<string> {
+  await sql`CREATE TABLE IF NOT EXISTS mangomint_login_challenge (id int PRIMARY KEY, cookies text NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())`;
+  const rows = (await sql`SELECT cookies FROM mangomint_login_challenge WHERE id = 1 AND updated_at > now() - interval '30 minutes'`) as { cookies: string }[];
+  return rows[0]?.cookies ?? "";
+}
+
+async function saveChallengeCookies(cookies: string) {
+  await sql`INSERT INTO mangomint_login_challenge (id, cookies) VALUES (1, ${cookies})
+            ON CONFLICT (id) DO UPDATE SET cookies = EXCLUDED.cookies, updated_at = now()`;
+}
+
+function cookiePairs(res: Response): string[] {
+  const all = typeof (res.headers as unknown as { getSetCookie?: () => string[] }).getSetCookie === "function"
+    ? (res.headers as unknown as { getSetCookie: () => string[] }).getSetCookie()
+    : (res.headers.get("set-cookie") ?? "").split(/,(?=\s*[A-Za-z0-9_\-]+=)/);
+  return all.map((c) => c.split(";")[0].trim()).filter(Boolean);
+}
+
+// Same request the Mangomint web app sends at sign-in. The session lives in the
+// mtSession cookie (valid ~90 days). From a new device Mangomint first answers
+// Login2FARequired and texts Yeva a code; we keep any cookies from that answer
+// so the follow-up request with the code looks like the same login.
 async function signIn(twoFactorCode: string | null = null): Promise<Session> {
   const email = process.env.MANGOMINT_BOT_EMAIL;
   const password = process.env.MANGOMINT_BOT_PASSWORD;
   if (!email || !password) throw new Error("Mangomint bot credentials are not set");
+  const challenge = twoFactorCode ? await loadChallengeCookies() : "";
   const res = await fetch(`${BASE}/api/v2/auth/login`, {
     method: "POST",
-    headers: { Accept: "application/json", "Content-Type": "application/json", "X-Mt-Auth-Token-Id": "unknown", ...APP_HEADERS },
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      "X-Mt-Auth-Token-Id": "unknown",
+      ...APP_HEADERS,
+      ...(challenge ? { Cookie: challenge } : {}),
+    },
     body: JSON.stringify({ email: email.trim(), password, twoFactorCode }),
     cache: "no-store",
   });
+  const pairs = cookiePairs(res);
   if (!res.ok) {
-    // Error body is Mangomint's message (e.g. wrong credentials); it never contains the password.
+    // Error body is Mangomint's message; it never contains the password.
     const msg = (await res.text()).slice(0, 300);
+    if (!twoFactorCode && pairs.length) await saveChallengeCookies(pairs.join("; "));
+    console.log("[mangomint-staff] sign-in rejected", JSON.stringify({ withCode: Boolean(twoFactorCode), hadChallenge: Boolean(challenge), cookieNames: pairs.map((p) => p.split("=")[0]) }));
     throw new Error(`Mangomint sign-in failed: ${res.status} ${msg}`);
   }
   const data = (await res.json()) as unknown;
-  const setCookie = res.headers.get("set-cookie") ?? "";
-  const m = setCookie.match(/mtSession=[^;]+/);
-  if (!m) throw new Error("Mangomint sign-in returned no session cookie");
-  const s = { tokenId: findTokenId(data) ?? "unknown", cookie: m[0] };
+  const session = pairs.find((p) => p.startsWith("mtSession="));
+  if (!session) throw new Error("Mangomint sign-in returned no session cookie");
+  const s = { tokenId: findTokenId(data) ?? "unknown", cookie: session };
   console.log("[mangomint-staff] signed in", JSON.stringify({ hasTokenId: s.tokenId !== "unknown", topKeys: data && typeof data === "object" ? Object.keys(data as object).slice(0, 12) : [] }));
   await saveSession(s);
   return s;
@@ -81,7 +112,7 @@ async function signIn(twoFactorCode: string | null = null): Promise<Session> {
  * fresh and stores the ~90 day session; without one, reuses the stored session.
  */
 export async function checkConnection(phone: string, twoFactorCode?: string) {
-  if (twoFactorCode) await signIn(twoFactorCode.trim());
+  if (twoFactorCode) await signIn(twoFactorCode.replace(/\D/g, ""));
   const clientId = await findClientByPhone(phone);
   return { ok: true, foundClient: clientId !== null };
 }
