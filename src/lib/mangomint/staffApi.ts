@@ -165,9 +165,28 @@ export async function createClient(firstName: string, lastName: string, phone: s
   const data = await mm<Record<string, unknown>>("PUT", "/api/v1/clients", {
     firstName, lastName, email: null, phone: digits(phone), source: "Instagram DM (Mia)", sendReminderText: true, findClientMatch: true,
   });
-  const id = (data.id ?? (data.client as { id?: number } | undefined)?.id) as number | undefined;
-  if (!id) throw new Error("Mangomint client create returned no id");
-  return id;
+  const pick = (v: unknown): number | undefined => {
+    if (!v || typeof v !== "object") return undefined;
+    const o = v as Record<string, unknown>;
+    return typeof o.id === "number" ? o.id : typeof o.clientId === "number" ? o.clientId : undefined;
+  };
+  const id =
+    pick(data) ??
+    pick(data.client) ??
+    pick(data.createdClient) ??
+    pick(data.matchedClient) ??
+    pick(data.clientMatch) ??
+    pick((data.clientMatch as Record<string, unknown> | undefined)?.client);
+  if (id) return id;
+  // Shape not recognized: log only key names (no personal data), then look the client up by phone,
+  // since the create may have succeeded or matched an existing client.
+  console.log("[mangomint-staff] client create response keys", JSON.stringify({
+    keys: Object.keys(data ?? {}),
+    nested: Object.fromEntries(Object.entries(data ?? {}).filter(([, v]) => v && typeof v === "object").map(([k, v]) => [k, Object.keys(v as object).slice(0, 15)])),
+  }));
+  const found = await findClientByPhone(phone);
+  if (found) return found;
+  throw new Error("Mangomint client create returned no id");
 }
 
 export type ExpressBookingInput = {
