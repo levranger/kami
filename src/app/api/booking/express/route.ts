@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createExpressBooking, checkConnection } from "@/lib/mangomint/staffApi";
 import { createTask } from "@/lib/ghl/client";
+import { trackExpressBooking, sweepUnconfirmed, listTracked } from "@/lib/mangomint/expressPending";
 
 // Called by Mia (GHL) when a client picked a time and gave name + phone.
 // Creates the appointment in Mangomint with Express Booking on, so Mangomint
@@ -37,6 +38,11 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const secret = process.env.EXPRESS_BOOKING_SECRET;
   if (!secret || url.searchParams.get("key") !== secret) return NextResponse.json({ ok: false }, { status: 401 });
+  // ?status=1 lists tracked Express Bookings (ids, status and finalization fields only).
+  if (url.searchParams.get("status") === "1") {
+    const reminded = await sweepUnconfirmed();
+    return NextResponse.json({ ok: true, reminded, tracked: await listTracked() });
+  }
   try {
     return NextResponse.json(await checkConnection(url.searchParams.get("checkPhone") ?? "", url.searchParams.get("code") ?? undefined));
   } catch (err) {
@@ -78,6 +84,18 @@ export async function POST(req: Request) {
     try {
       const r = await createExpressBooking({ firstName, lastName, phone, serviceId, staffId, startLocal: `${date}T${time}`, durationMins, notes: b.notes });
       console.log("[express-booking] created", JSON.stringify({ clientId: r.clientId, serviceId, staffId, date, time }));
+      const appt = (r.appointment as { appointment?: { id?: unknown } })?.appointment;
+      if (appt?.id !== undefined) {
+        await trackExpressBooking({
+          appointmentId: String(appt.id),
+          contactId: b.contactId ?? null,
+          firstName,
+          service: SERVICE_NAME[serviceId] ?? `service ${serviceId}`,
+          apptLocal: `${date}T${time}`,
+          appointment: appt,
+        }).catch((err) => console.error("[express-booking] tracking failed", err));
+      }
+      await sweepUnconfirmed().catch((err) => console.error("[express-booking] sweep failed", err));
       return NextResponse.json({ ok: true, created: true });
     } catch (err) {
       console.error("[express-booking] failed, falling back to Yeva", err);
