@@ -8,7 +8,9 @@ function getClient() {
     if (!connectionString) {
       throw new Error("DATABASE_URL is not set — connect Postgres in the Vercel dashboard (Storage tab).");
     }
-    client = neon(connectionString);
+    // Never let Next.js cache database calls: neon runs queries over fetch(), and
+    // Next 14 can serve a cached response for an identical query body.
+    client = neon(connectionString, { fetchOptions: { cache: "no-store" } });
   }
   return client;
 }
