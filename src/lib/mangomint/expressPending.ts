@@ -103,6 +103,13 @@ export async function onMangomintWebhook(payload: unknown) {
   if (!rows[0] || rows[0].status !== "pending") return;
 
   const type = String(root.webhookType ?? root.eventType ?? "").toLowerCase();
+  // Mangomint sends no webhook when a staff Express Booking is created (still pending);
+  // "Appointment created" arrives only once the client completes it (card added).
+  if (type.includes("create")) {
+    await sql`UPDATE express_pending SET status = 'confirmed', status_at = now() WHERE appointment_id = ${String(id)}`;
+    console.log("[express-pending] confirmed", id);
+    return;
+  }
   if (type.includes("delete")) {
     await sql`UPDATE express_pending SET status = 'canceled', status_at = now() WHERE appointment_id = ${String(id)}`;
     console.log("[express-pending] canceled", id);
@@ -125,6 +132,16 @@ export async function onMangomintWebhook(payload: unknown) {
 /** Creates a task for Yeva for each Express Booking still unconfirmed after REMIND_AFTER_HOURS. Safe to call often. */
 export async function sweepUnconfirmed(): Promise<number> {
   await ensureSchema();
+  // Catch confirmations whose webhook arrived before this logic existed (or raced the insert).
+  await sql`
+    UPDATE express_pending ep SET status = 'confirmed', status_at = now()
+    WHERE ep.status = 'pending' AND EXISTS (
+      SELECT 1 FROM mangomint_events e
+      WHERE e.event_type ILIKE '%creat%'
+        AND e.payload->'appointment'->>'id' = ep.appointment_id
+        AND e.received_at >= ep.created_at - interval '1 minute'
+    )
+  `.catch((err) => console.error("[express-pending] backfill failed", err));
   const due = (await sql`
     UPDATE express_pending SET reminded_at = now()
     WHERE status = 'pending' AND reminded_at IS NULL
@@ -162,4 +179,15 @@ export async function listTracked(limit = 10) {
     SELECT appointment_id, status, created_at, status_at, reminded_at, signals
     FROM express_pending ORDER BY created_at DESC LIMIT ${limit}
   `) as unknown[];
+}
+
+/** Latest Express Booking for a GHL contact: used by Mia to answer "did my booking go through?". */
+export async function latestForContact(contactId: string) {
+  await ensureSchema();
+  await sweepUnconfirmed().catch(() => 0);
+  const rows = (await sql`
+    SELECT status, service, appt_local FROM express_pending
+    WHERE contact_id = ${contactId} ORDER BY created_at DESC LIMIT 1
+  `) as { status: string; service: string; appt_local: string }[];
+  return rows[0] ?? null;
 }
