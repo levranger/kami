@@ -102,3 +102,18 @@ export async function createTask(contactId: string, task: { title: string; body:
 export async function deleteTask(contactId: string, taskId: string) {
   return ghl<unknown>(`/contacts/${contactId}/tasks/${taskId}`, { method: "DELETE", version: "2021-07-28" });
 }
+
+/** The contact's most recent conversation (to know which channel to reply on). */
+export async function findContactConversation(contactId: string): Promise<GhlConversation | null> {
+  const qs = new URLSearchParams({ locationId: GHL_LOCATION_ID, contactId, limit: "1", sortBy: "last_message_date", sort: "desc" });
+  const data = await ghl<{ conversations: GhlConversation[] }>(`/conversations/search?${qs}`);
+  return data.conversations?.[0] ?? null;
+}
+
+/** Sends a DM/SMS to a contact on the given channel type ("IG", "FB", "SMS"). */
+export async function sendDirectMessage(contactId: string, type: "IG" | "FB" | "SMS", message: string) {
+  return ghl<{ messageId?: string }>(`/conversations/messages`, {
+    method: "POST",
+    body: JSON.stringify({ type, contactId, message }),
+  });
+}

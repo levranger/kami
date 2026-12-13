@@ -16,7 +16,7 @@ const YEVA_USER_ID = process.env.MORNING_BRIEF_ASSIGNEE ?? "NHvoFD7uCvjGoEiAUrQI
 
 // Default lengths when Mia doesn't send one (minutes). Laser 45 matches Mangomint.
 const DEFAULT_DURATION: Record<number, number> = { 42: 30, 43: 30, 46: 45, 53: 45, 58: 60 };
-const SERVICE_NAME: Record<number, string> = { 42: "Botox", 43: "Daxxify", 46: "Filler", 53: "Laser hair removal", 58: "Must Have" };
+const SERVICE_NAME: Record<number, string> = { 42: "Botox", 43: "Daxxify", 44: "New Patient Consultation", 45: "Laser Consultation", 46: "Filler", 53: "Laser hair removal", 58: "Must Have" };
 
 type Body = {
   contactId?: string;
@@ -91,6 +91,8 @@ export async function POST(req: Request) {
           contactId: b.contactId ?? null,
           firstName,
           service: SERVICE_NAME[serviceId] ?? `service ${serviceId}`,
+          serviceId,
+          staffId,
           apptLocal: `${date}T${time}`,
           appointment: appt,
         }).catch((err) => console.error("[express-booking] tracking failed", err));

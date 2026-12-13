@@ -238,3 +238,8 @@ export async function createExpressBooking(input: ExpressBookingInput) {
   });
   return { clientId, appointment: appt };
 }
+
+/** Re-sends Mangomint's "complete your booking" text; this also resets the Express Booking deadline (works on expired ones too). */
+export async function resendFinalizeText(appointmentId: string | number) {
+  return mm<unknown>("POST", `/api/v1/appointments/${appointmentId}/resend-finalize-notifications`, {});
+}

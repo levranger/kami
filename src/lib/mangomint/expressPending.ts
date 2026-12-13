@@ -1,39 +1,71 @@
 import { sql } from "@/lib/db";
-import { createTask } from "@/lib/ghl/client";
+import { createTask, findContactConversation, getMessages, sendDirectMessage } from "@/lib/ghl/client";
+import { resendFinalizeText } from "@/lib/mangomint/staffApi";
 
-// Tracks appointments Mia created with Express Booking until the client
-// completes them (adds a card in Mangomint's link). Mangomint has no
-// "express booking completed" webhook, so we watch "appointment updated"
-// events for a change in the finalization fields, and remind Yeva with a GHL
-// task when a booking is still unconfirmed after a few hours.
+// Tracks appointments Mia created with Express Booking until the client completes
+// them (adds a card in Mangomint's link).
+//
+// What Mangomint tells us (learned Dec 13, 2026):
+// - Creating a staff Express Booking sends NO webhook (it is still "pending").
+// - "Appointment created" arrives only once the client completes it  -> confirmed.
+// - Expiry after 24h sends NO webhook either, so we detect it from the deadline.
+//
+// Flow for an unconfirmed booking:
+// 1. ~4h after booking: one friendly DM reminder in the client's language.
+// 2. At the deadline: if the slot is still free, re-hold it ONCE (Mangomint
+//    re-sends its text and resets the deadline) and DM the client.
+// 3. If it expires again, or anything fails: a GHL task for Yeva.
+// No DMs between 9 PM and 8 AM Miami time; they wait for the next sweep.
 
-const REMIND_AFTER_HOURS = Number(process.env.EXPRESS_REMIND_AFTER_HOURS ?? 3);
-const DEADLINE_HOURS = 24; // Mangomint auto-cancels unconfirmed bookings after this
+const REMIND_AFTER_HOURS = Number(process.env.EXPRESS_REMIND_AFTER_HOURS ?? 4);
+const DEADLINE_HOURS = 24;
 const YEVA_USER_ID = process.env.MORNING_BRIEF_ASSIGNEE ?? "NHvoFD7uCvjGoEiAUrQI";
-
-// Field names that describe Express Booking state ("pending completion").
 const FINAL_KEY = /final|pending|complet|confirm|cardonfile|deadline/i;
 
 type Obj = Record<string, unknown>;
 const obj = (v: unknown): Obj | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Obj) : null);
 
+type Row = {
+  appointment_id: string;
+  contact_id: string | null;
+  first_name: string;
+  service: string;
+  appt_local: string;
+  service_id: number | null;
+  staff_id: number | null;
+  rehold_count: number;
+};
+
 let ready: Promise<unknown> | null = null;
 function ensureSchema() {
   if (!ready) {
-    ready = sql`
-      CREATE TABLE IF NOT EXISTS express_pending (
-        appointment_id text PRIMARY KEY,
-        contact_id text,
-        first_name text,
-        service text,
-        appt_local text,
-        created_at timestamptz NOT NULL DEFAULT now(),
-        status text NOT NULL DEFAULT 'pending',
-        status_at timestamptz,
-        reminded_at timestamptz,
-        signals jsonb
-      )
-    `.catch((e) => {
+    ready = (async () => {
+      await sql`
+        CREATE TABLE IF NOT EXISTS express_pending (
+          appointment_id text PRIMARY KEY,
+          contact_id text,
+          first_name text,
+          service text,
+          appt_local text,
+          created_at timestamptz NOT NULL DEFAULT now(),
+          status text NOT NULL DEFAULT 'pending',
+          status_at timestamptz,
+          reminded_at timestamptz,
+          signals jsonb
+        )
+      `;
+      await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS service_id int`;
+      await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS staff_id int`;
+      await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS deadline_at timestamptz`;
+      await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS rehold_count int NOT NULL DEFAULT 0`;
+      // Jenny Mendieta (appt 2972) was re-held by hand on Dec 13 at 10:00 AM ET and DMed; record that once.
+      await sql`
+        UPDATE express_pending SET created_at = '2026-12-13T15:00:00Z', deadline_at = '2026-12-14T15:00:00Z',
+          reminded_at = '2026-12-13T15:01:00Z', rehold_count = 1, service_id = 44, staff_id = 7,
+          service = 'New Patient Consultation'
+        WHERE appointment_id = '2972' AND rehold_count = 0
+      `;
+    })().catch((e) => {
       ready = null;
       throw e;
     });
@@ -54,39 +86,24 @@ export function finalizationSignals(appt: unknown, depth = 0, prefix = ""): Reco
   return out;
 }
 
-/** Decides from the after state (and before state) whether the client completed Express Booking. */
-export function looksConfirmed(after: Record<string, unknown>, before: Record<string, unknown>): boolean | null {
-  let verdict: boolean | null = null;
-  for (const [k, v] of Object.entries(after)) {
-    const name = k.split(".").pop()!.toLowerCase();
-    const changed = JSON.stringify(before[k]) !== JSON.stringify(v);
-    const pendingish = /pending|requir|needs|awaiting/.test(name) && !/settings/.test(k.toLowerCase());
-    const doneish = /(finaliz|complet|confirm)(ed|edat|edon|at)?$/.test(name) || /^is(finaliz|complet|confirm)/.test(name);
-    if (pendingish && typeof v === "boolean") verdict = !v;
-    else if (pendingish && v === null && changed) verdict = true;
-    else if (doneish && (v === true || (typeof v === "string" && v.length > 0 && changed))) verdict = true;
-    else if (/status$/.test(name) && typeof v === "string") {
-      if (/pending|awaiting|unfinal|incomplete/i.test(v)) verdict = false;
-      else if (changed && /confirm|final|complete|booked|scheduled/i.test(v)) verdict = true;
-    }
-  }
-  return verdict;
-}
-
 export async function trackExpressBooking(input: {
   appointmentId: string;
   contactId: string | null;
   firstName: string;
   service: string;
+  serviceId: number;
+  staffId: number;
   apptLocal: string;
   appointment: unknown;
 }) {
   await ensureSchema();
   const signals = finalizationSignals(input.appointment);
+  const deadline = typeof signals.finalizeDeadlineAt === "string" ? signals.finalizeDeadlineAt : null;
   console.log("[express-pending] tracking", JSON.stringify({ appointmentId: input.appointmentId, signals }));
   await sql`
-    INSERT INTO express_pending (appointment_id, contact_id, first_name, service, appt_local, signals)
-    VALUES (${input.appointmentId}, ${input.contactId}, ${input.firstName}, ${input.service}, ${input.apptLocal}, ${JSON.stringify({ created: signals })})
+    INSERT INTO express_pending (appointment_id, contact_id, first_name, service, appt_local, signals, service_id, staff_id, deadline_at)
+    VALUES (${input.appointmentId}, ${input.contactId}, ${input.firstName}, ${input.service}, ${input.apptLocal},
+            ${JSON.stringify({ created: signals })}, ${input.serviceId}, ${input.staffId}, ${deadline})
     ON CONFLICT (appointment_id) DO NOTHING
   `;
 }
@@ -99,84 +116,233 @@ export async function onMangomintWebhook(payload: unknown) {
   const id = cur?.id ?? prev?.id;
   if (id === undefined || id === null) return;
   await ensureSchema();
-  const rows = (await sql`SELECT status FROM express_pending WHERE appointment_id = ${String(id)}`) as { status: string }[];
-  if (!rows[0] || rows[0].status !== "pending") return;
-
   const type = String(root.webhookType ?? root.eventType ?? "").toLowerCase();
-  // Mangomint sends no webhook when a staff Express Booking is created (still pending);
-  // "Appointment created" arrives only once the client completes it (card added).
   if (type.includes("create")) {
-    await sql`UPDATE express_pending SET status = 'confirmed', status_at = now() WHERE appointment_id = ${String(id)}`;
-    console.log("[express-pending] confirmed", id);
+    const r = (await sql`UPDATE express_pending SET status = 'confirmed', status_at = now() WHERE appointment_id = ${String(id)} AND status <> 'confirmed' RETURNING appointment_id`) as unknown[];
+    if (r.length) console.log("[express-pending] confirmed", id);
     return;
   }
   if (type.includes("delete")) {
-    await sql`UPDATE express_pending SET status = 'canceled', status_at = now() WHERE appointment_id = ${String(id)}`;
-    console.log("[express-pending] canceled", id);
-    return;
+    await sql`UPDATE express_pending SET status = 'canceled', status_at = now() WHERE appointment_id = ${String(id)} AND status = 'pending'`;
   }
-  const after = finalizationSignals(cur);
-  const before = finalizationSignals(prev);
-  const verdict = looksConfirmed(after, before);
-  // Log only the finalization fields so we can see exactly what Mangomint changes.
-  console.log("[express-pending] update", JSON.stringify({ appointmentId: id, type, before, after, verdict }));
-  await sql`
-    UPDATE express_pending
-    SET signals = coalesce(signals, '{}'::jsonb) || ${JSON.stringify({ [`update_${Date.now()}`]: { before, after, verdict } })}::jsonb,
-        status = CASE WHEN ${verdict === true} THEN 'confirmed' ELSE status END,
-        status_at = CASE WHEN ${verdict === true} THEN now() ELSE status_at END
-    WHERE appointment_id = ${String(id)}
-  `;
 }
 
-/** Creates a task for Yeva for each Express Booking still unconfirmed after REMIND_AFTER_HOURS. Safe to call often. */
+// ---------- messages ----------
+
+type Lang = "en" | "es" | "ru";
+
+function detectLanguage(texts: string[]): Lang {
+  const t = texts.join(" ");
+  if (/[А-Яа-яЁё]/.test(t)) return "ru";
+  if (/[ñ¿¡]|\b(hola|gracias|quiero|cita|precio|cuánto|cuanto|por favor|buenos|buenas|estaría|sí)\b/i.test(t)) return "es";
+  return "en";
+}
+
+function whenText(apptLocal: string, lang: Lang): string {
+  const [d, t] = apptLocal.split("T");
+  const [y, m, day] = d.split("-").map(Number);
+  const [hh, mm] = (t ?? "00:00").split(":").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, day, hh, mm));
+  const time12 = dt.toLocaleTimeString("en-US", { timeZone: "UTC", hour: "numeric", minute: "2-digit" });
+  if (lang === "es") {
+    const wd = dt.toLocaleDateString("es-US", { timeZone: "UTC", weekday: "long" });
+    const mon = dt.toLocaleDateString("es-US", { timeZone: "UTC", month: "long" });
+    return `${wd} ${day} de ${mon} a las ${time12}`;
+  }
+  if (lang === "ru") {
+    const s = dt.toLocaleDateString("ru-RU", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" });
+    return `${s}, в ${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+  }
+  const s = dt.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "short", day: "numeric" });
+  return `${s} at ${time12}`;
+}
+
+function reminderText(lang: Lang, name: string, when: string) {
+  if (lang === "es") return `¡Hola ${name}! 🤍 Te recuerdo abrir el mensaje de Kami y confirmar tu cita del ${when}. Solo toma un minuto y asegura tu horario, sin ningún cargo a menos que faltes sin avisar ✨`;
+  if (lang === "ru") return `Здравствуйте${name ? `, ${name}` : ""}! 🤍 Напоминаю: откройте сообщение от Kami и подтвердите запись на ${when}. Это займёт минуту и закрепит за вами время, оплата не списывается, если вы не пропустите визит без предупреждения ✨`;
+  return `Hi ${name}! 🤍 Just a friendly reminder to open the text from Kami and confirm your appointment on ${when}. It only takes a minute and holds your spot, no charge unless you miss it without notice ✨`;
+}
+
+function reholdText(lang: Lang, name: string, when: string) {
+  if (lang === "es") return `¡Hola ${name}! 🤍 Vimos que el enlace para confirmar tu cita del ${when} venció, así que te volví a apartar el mismo horario. Te llegará un mensaje nuevo de Kami: ábrelo y confirma para asegurar tu cita, sin ningún cargo ✨`;
+  if (lang === "ru") return `Здравствуйте${name ? `, ${name}` : ""}! 🤍 Ссылка для подтверждения записи на ${when} истекла, поэтому я снова забронировала для вас это же время. Вам придёт новое сообщение от Kami, откройте его и подтвердите запись ✨`;
+  return `Hi ${name}! 🤍 The link to confirm your appointment on ${when} expired, so I held the same time for you again. You'll get a new text from Kami, just open it and confirm to lock in your spot ✨`;
+}
+
+function channelFor(lastMessageType?: string): "IG" | "FB" | "SMS" | null {
+  const t = (lastMessageType ?? "").toUpperCase();
+  if (t.includes("INSTAGRAM")) return "IG";
+  if (t.includes("FACEBOOK") || t.includes("MESSENGER")) return "FB";
+  if (t.includes("SMS")) return "SMS";
+  return null;
+}
+
+/** DMs a contact in their language on the channel they last used. Returns false if it couldn't. */
+async function dmClient(r: Row, kind: "reminder" | "rehold"): Promise<boolean> {
+  if (!r.contact_id) return false;
+  try {
+    const conv = await findContactConversation(r.contact_id);
+    const type = channelFor(conv?.lastMessageType);
+    if (!conv || !type) {
+      console.error("[express-pending] no DM channel", r.appointment_id, conv?.lastMessageType);
+      return false;
+    }
+    const msgs = await getMessages(conv.id, 30);
+    const lang = detectLanguage(msgs.filter((m) => m.direction === "inbound").map((m) => m.body ?? ""));
+    const name = (r.first_name || "").trim() || (lang === "es" ? "linda" : lang === "ru" ? "" : "Love");
+    const when = whenText(r.appt_local, lang);
+    const text = kind === "reminder" ? reminderText(lang, name, when) : reholdText(lang, name, when);
+    await sendDirectMessage(r.contact_id, type, text);
+    console.log("[express-pending] DM sent", JSON.stringify({ appointmentId: r.appointment_id, kind, lang, type }));
+    return true;
+  } catch (err) {
+    console.error("[express-pending] DM failed", r.appointment_id, err);
+    return false;
+  }
+}
+
+async function yevaTask(r: Row, title: string, body: string) {
+  if (!r.contact_id) return;
+  try {
+    await createTask(r.contact_id, { title, body, dueDate: new Date(Date.now() + 30 * 60 * 1000).toISOString(), assignedTo: YEVA_USER_ID });
+  } catch (err) {
+    console.error("[express-pending] task failed", r.appointment_id, err);
+  }
+}
+
+// ---------- availability ----------
+
+function toHHMM(v: unknown): string | null {
+  if (typeof v === "string") {
+    const m = v.match(/(\d{1,2}):(\d{2})/);
+    return m ? `${m[1].padStart(2, "0")}:${m[2]}` : null;
+  }
+  if (typeof v === "number" && v >= 0 && v < 1440) return `${String(Math.floor(v / 60)).padStart(2, "0")}:${String(v % 60).padStart(2, "0")}`;
+  const o = obj(v);
+  if (o) for (const k of ["time", "startTime", "start", "localTime", "startAtLocal", "value"]) { const r = toHHMM(o[k]); if (r) return r; }
+  return null;
+}
+
+/** true = slot is free, false = taken, null = couldn't tell (then we don't auto re-hold). */
+async function slotIsFree(serviceId: number, staffId: number, apptLocal: string): Promise<boolean | null> {
+  const [date, time] = apptLocal.split("T");
+  try {
+    const res = await fetch("https://booking.mangomint.com/api/v1/booking/service-providers/availability", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+        "X-Mt-Booking-CompanyId": "757197",
+        "X-Mt-Booking-LocationId": "1",
+        "X-Mt-Api-Version-Flags": "GroupServicesAware",
+      },
+      body: JSON.stringify({ numDays: 1, startDate: date, services: [{ serviceId, staffId }] }),
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as Obj;
+    const day = obj(obj(obj(data.result)?.availabilityByDays)?.[date]);
+    if (!day) return null;
+    const slots = new Set<string>();
+    for (const v of Object.values(day)) if (Array.isArray(v)) for (const s of v) { const t = toHHMM(s); if (t) slots.add(t); }
+    if (slots.size === 0) {
+      console.log("[express-pending] no parsable slots", JSON.stringify({ date, keys: Object.keys(day), sample: JSON.stringify(day).slice(0, 300) }));
+      return Number(day.slotsAvailable ?? -1) === 0 ? false : null;
+    }
+    return slots.has(time.slice(0, 5));
+  } catch (err) {
+    console.error("[express-pending] availability failed", err);
+    return null;
+  }
+}
+
+function miamiHour() {
+  return Number(new Date().toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", hour12: false }));
+}
+
+// ---------- sweep ----------
+
+/** Reminds, re-holds or hands off unconfirmed Express Bookings. Safe to call often (rows are claimed atomically). */
 export async function sweepUnconfirmed(): Promise<number> {
   await ensureSchema();
   // Catch confirmations whose webhook arrived before this logic existed (or raced the insert).
   await sql`
     UPDATE express_pending ep SET status = 'confirmed', status_at = now()
-    WHERE ep.status = 'pending' AND EXISTS (
+    WHERE ep.status IN ('pending', 'expiring', 'expired') AND EXISTS (
       SELECT 1 FROM mangomint_events e
       WHERE e.event_type ILIKE '%creat%'
         AND e.payload->'appointment'->>'id' = ep.appointment_id
-        AND e.received_at >= ep.created_at - interval '1 minute'
     )
   `.catch((err) => console.error("[express-pending] backfill failed", err));
-  const due = (await sql`
+
+  const h = miamiHour();
+  if (!(h >= 8 && h < 21)) return 0;
+  let acted = 0;
+
+  // 1. Reminder DM, once, ~4h after booking, while still pending and the appointment is ahead.
+  const remind = (await sql`
     UPDATE express_pending SET reminded_at = now()
     WHERE status = 'pending' AND reminded_at IS NULL
       AND created_at < now() - make_interval(hours => ${REMIND_AFTER_HOURS})
-      AND created_at > now() - make_interval(hours => ${DEADLINE_HOURS})
-    RETURNING appointment_id, contact_id, first_name, service, appt_local, created_at
-  `) as { appointment_id: string; contact_id: string | null; first_name: string; service: string; appt_local: string; created_at: string }[];
+      AND coalesce(deadline_at, created_at + interval '24 hours') > now() + interval '1 hour'
+      AND appt_local > to_char(now() AT TIME ZONE 'America/New_York', 'YYYY-MM-DD"T"HH24:MI')
+    RETURNING appointment_id, contact_id, first_name, service, appt_local, service_id, staff_id, rehold_count
+  `) as Row[];
+  for (const r of remind) {
+    acted++;
+    const ok = await dmClient(r, "reminder");
+    if (!ok) await yevaTask(r, `Express Booking not confirmed: ${r.first_name}`, `${r.first_name} hasn't confirmed ${r.service} on ${r.appt_local.replace("T", " at ")} yet and I couldn't DM a reminder. Please nudge them, or resend the link from the appointment in Mangomint (Resend Text To Complete).`);
+  }
 
-  for (const r of due) {
-    if (!r.contact_id) continue;
-    const cancelAt = new Date(new Date(r.created_at).getTime() + DEADLINE_HOURS * 3600_000);
-    const cancelText = cancelAt.toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" });
-    try {
-      await createTask(r.contact_id, {
-        title: `Express Booking not confirmed: ${r.first_name}`,
-        body:
-          `${r.first_name} was booked by Mia for ${r.service} on ${r.appt_local.replace("T", " at ")} but hasn't added a card in Mangomint's link yet.\n` +
-          `Mangomint will cancel it automatically around ${cancelText} if it stays unconfirmed.\n` +
-          `Please send a friendly nudge in the DM (or resend the link from the appointment in Mangomint).`,
-        dueDate: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
-        assignedTo: YEVA_USER_ID,
-      });
-      console.log("[express-pending] reminder task", r.appointment_id);
-    } catch (err) {
-      console.error("[express-pending] reminder task failed", r.appointment_id, err);
-      await sql`UPDATE express_pending SET reminded_at = NULL WHERE appointment_id = ${r.appointment_id}`;
+  // 2. Expired: claim rows past their deadline whose appointment is still in the future.
+  const expired = (await sql`
+    UPDATE express_pending SET status = 'expiring', status_at = now()
+    WHERE status = 'pending'
+      AND coalesce(deadline_at, created_at + interval '24 hours') < now()
+      AND appt_local > to_char(now() AT TIME ZONE 'America/New_York', 'YYYY-MM-DD"T"HH24:MI')
+    RETURNING appointment_id, contact_id, first_name, service, appt_local, service_id, staff_id, rehold_count
+  `) as Row[];
+  for (const r of expired) {
+    acted++;
+    let reheld = false;
+    if (r.rehold_count < 1 && r.service_id && r.staff_id) {
+      const free = await slotIsFree(r.service_id, r.staff_id, r.appt_local);
+      if (free === true) {
+        try {
+          await resendFinalizeText(r.appointment_id);
+          await sql`
+            UPDATE express_pending SET status = 'pending', status_at = now(), created_at = now(),
+              deadline_at = now() + make_interval(hours => ${DEADLINE_HOURS}), reminded_at = now(), rehold_count = rehold_count + 1
+            WHERE appointment_id = ${r.appointment_id}
+          `;
+          reheld = true;
+          console.log("[express-pending] re-held", r.appointment_id);
+          await dmClient(r, "rehold");
+        } catch (err) {
+          console.error("[express-pending] re-hold failed", r.appointment_id, err);
+        }
+      } else {
+        console.log("[express-pending] not re-holding", JSON.stringify({ appointmentId: r.appointment_id, free }));
+      }
+    }
+    if (!reheld) {
+      await sql`UPDATE express_pending SET status = 'expired', status_at = now() WHERE appointment_id = ${r.appointment_id}`;
+      await yevaTask(
+        r,
+        `Express Booking expired: ${r.first_name}`,
+        `${r.first_name}'s ${r.service} on ${r.appt_local.replace("T", " at ")} expired without confirmation` +
+          (r.rehold_count ? " (already re-held once)" : "") +
+          `. If the time is still open you can use Resend Text To Complete on the canceled appointment in Mangomint (it resets the deadline), or offer a new time in the DM.`,
+      );
     }
   }
-  return due.length;
+  return acted;
 }
 
 export async function listTracked(limit = 10) {
   await ensureSchema();
   return (await sql`
-    SELECT appointment_id, status, created_at, status_at, reminded_at, signals
+    SELECT appointment_id, status, created_at, deadline_at, reminded_at, rehold_count
     FROM express_pending ORDER BY created_at DESC LIMIT ${limit}
   `) as unknown[];
 }
@@ -191,3 +357,4 @@ export async function latestForContact(contactId: string) {
   `) as { status: string; service: string; appt_local: string }[];
   return rows[0] ?? null;
 }
+export const _test = { whenText, detectLanguage, reminderText, reholdText, channelFor, toHHMM };
