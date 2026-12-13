@@ -15,8 +15,8 @@ export const dynamic = "force-dynamic";
 const YEVA_USER_ID = process.env.MORNING_BRIEF_ASSIGNEE ?? "NHvoFD7uCvjGoEiAUrQI";
 
 // Default lengths when Mia doesn't send one (minutes). Laser 45 matches Mangomint.
-const DEFAULT_DURATION: Record<number, number> = { 42: 30, 43: 30, 46: 45, 53: 45, 58: 60 };
-const SERVICE_NAME: Record<number, string> = { 42: "Botox", 43: "Daxxify", 44: "New Patient Consultation", 45: "Laser Consultation", 46: "Filler", 53: "Laser hair removal", 58: "Must Have" };
+const DEFAULT_DURATION: Record<number, number> = { 42: 30, 43: 30, 46: 45, 53: 45, 58: 60, 82: 45 };
+const SERVICE_NAME: Record<number, string> = { 42: "Botox", 43: "Daxxify", 44: "New Patient Consultation", 45: "Laser Consultation", 46: "Filler", 53: "Laser hair removal", 58: "Must Have", 82: "All You Need $120" };
 
 type Body = {
   contactId?: string;
