@@ -59,12 +59,14 @@ function ensureSchema() {
       await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS deadline_at timestamptz`;
       await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS rehold_count int NOT NULL DEFAULT 0`;
       // Jenny Mendieta (appt 2972) was re-held by hand on Dec 13 at 10:00 AM ET and DMed; record that once.
-      await sql`
+      const fixed = await sql`
         UPDATE express_pending SET created_at = '2026-12-13T15:00:00Z', deadline_at = '2026-12-14T15:00:00Z',
           reminded_at = '2026-12-13T15:01:00Z', rehold_count = 1, service_id = 44, staff_id = 7,
           service = 'New Patient Consultation'
-        WHERE appointment_id = '2972' AND rehold_count = 0
+        WHERE contact_id = 'a1zDIuAib8yZt4xHVUzR' AND rehold_count = 0
+        RETURNING appointment_id
       `;
+      console.log("[express-pending] schema ready", JSON.stringify({ jennyFixed: fixed }));
     })().catch((e) => {
       ready = null;
       throw e;
