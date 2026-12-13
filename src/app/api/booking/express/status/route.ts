@@ -11,14 +11,16 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   const contactId = new URL(req.url).searchParams.get("contactId") ?? "";
-  if (!/^[A-Za-z0-9]{10,40}$/.test(contactId)) return NextResponse.json({ found: false });
+  // Always return every field so GHL maps them all (it maps keys from its test call).
+  const none = { found: false, confirmed: false, status: "none", service: "", date: "", time: "" };
+  if (!/^[A-Za-z0-9]{10,40}$/.test(contactId)) return NextResponse.json(none);
   try {
     const r = await latestForContact(contactId);
-    if (!r) return NextResponse.json({ found: false });
+    if (!r) return NextResponse.json(none);
     const [date, time] = r.appt_local.split("T");
     return NextResponse.json({ found: true, confirmed: r.status === "confirmed", status: r.status, service: r.service, date, time });
   } catch (err) {
     console.error("[express-status] failed", err);
-    return NextResponse.json({ found: false, error: "unavailable" });
+    return NextResponse.json({ ...none, status: "unavailable" });
   }
 }
