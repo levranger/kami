@@ -360,3 +360,8 @@ export async function latestForContact(contactId: string) {
   return rows[0] ?? null;
 }
 export const _test = { whenText, detectLanguage, reminderText, reholdText, channelFor, toHHMM };
+
+export async function debugRowsForContact(contactId: string) {
+  await ensureSchema();
+  return (await sql`SELECT appointment_id, status, service, appt_local, created_at, deadline_at, reminded_at, rehold_count, service_id, staff_id FROM express_pending WHERE contact_id = ${contactId} ORDER BY created_at DESC`) as unknown[];
+}
