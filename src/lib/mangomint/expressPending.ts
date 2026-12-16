@@ -120,8 +120,13 @@ export async function onMangomintWebhook(payload: unknown) {
   await ensureSchema();
   const type = String(root.webhookType ?? root.eventType ?? "").toLowerCase();
   if (type.includes("create")) {
-    const r = (await sql`UPDATE express_pending SET status = 'confirmed', status_at = now() WHERE appointment_id = ${String(id)} AND status <> 'confirmed' RETURNING appointment_id`) as unknown[];
-    if (r.length) console.log("[express-pending] confirmed", id);
+    const r = (await sql`UPDATE express_pending SET status = 'confirmed', status_at = now() WHERE appointment_id = ${String(id)} AND status <> 'confirmed'
+      RETURNING appointment_id, contact_id, first_name, service, appt_local, service_id, staff_id, rehold_count`) as Row[];
+    if (r.length) {
+      console.log("[express-pending] confirmed", id);
+      // The client just added their card: tell them they're all set (once), so nobody keeps asking.
+      await dmClient(r[0], "confirmed");
+    }
     return;
   }
   if (type.includes("delete")) {
@@ -171,6 +176,15 @@ function reholdText(lang: Lang, name: string, when: string) {
   return `Hi ${name}! 🤍 The link to confirm your appointment on ${when} expired, so I held the same time for you again. You'll get a new text from Kami, just open it and confirm to lock in your spot ✨`;
 }
 
+// Full Google Maps link (never a shortened link; Meta treats those as a scam signal).
+const MAPS_LINK = "https://www.google.com/maps/search/?api=1&query=Kami+Aesthetics+2999+NE+191st+St+Suite+906+Aventura+FL+33180";
+
+function confirmedText(lang: Lang, name: string, when: string) {
+  if (lang === "es") return `¡Listo${name ? `, ${name}` : ""}! 🤍 Tu cita del ${when} está confirmada. Te esperamos en Kami Aesthetics: 2999 NE 191st St, Suite 906 (piso 9), Aventura, frente a Aventura Mall. Estacionamiento gratis abajo. Mapa: ${MAPS_LINK} ✨ Si algo cambia, escríbenos por aquí con 24 horas de anticipación.`;
+  if (lang === "ru") return `Готово${name ? `, ${name}` : ""}! 🤍 Ваша запись на ${when} подтверждена. Ждём вас в Kami Aesthetics: 2999 NE 191st St, Suite 906 (9 этаж), Aventura, напротив Aventura Mall. Бесплатная парковка внизу. Карта: ${MAPS_LINK} ✨ Если планы изменятся, напишите нам здесь за 24 часа.`;
+  return `You're all set${name ? `, ${name}` : ""}! 🤍 Your appointment on ${when} is confirmed. We'll be waiting for you at Kami Aesthetics: 2999 NE 191st St, Suite 906 (9th floor), Aventura, across from Aventura Mall. Free parking downstairs. Map: ${MAPS_LINK} ✨ If anything changes, just message us here at least 24 hours ahead.`;
+}
+
 function channelFor(lastMessageType?: string): "IG" | "FB" | "SMS" | null {
   const t = (lastMessageType ?? "").toUpperCase();
   if (t.includes("INSTAGRAM")) return "IG";
@@ -180,7 +194,7 @@ function channelFor(lastMessageType?: string): "IG" | "FB" | "SMS" | null {
 }
 
 /** DMs a contact in their language on the channel they last used. Returns false if it couldn't. */
-async function dmClient(r: Row, kind: "reminder" | "rehold"): Promise<boolean> {
+async function dmClient(r: Row, kind: "reminder" | "rehold" | "confirmed"): Promise<boolean> {
   if (!r.contact_id) return false;
   try {
     const conv = await findContactConversation(r.contact_id);
@@ -193,7 +207,7 @@ async function dmClient(r: Row, kind: "reminder" | "rehold"): Promise<boolean> {
     const lang = detectLanguage(msgs.filter((m) => m.direction === "inbound").map((m) => m.body ?? ""));
     const name = (r.first_name || "").trim() || (lang === "es" ? "linda" : lang === "ru" ? "" : "Love");
     const when = whenText(r.appt_local, lang);
-    const text = kind === "reminder" ? reminderText(lang, name, when) : reholdText(lang, name, when);
+    const text = kind === "reminder" ? reminderText(lang, name, when) : kind === "confirmed" ? confirmedText(lang, (r.first_name || "").trim(), when) : reholdText(lang, name, when);
     await sendDirectMessage(r.contact_id, type, text);
     console.log("[express-pending] DM sent", JSON.stringify({ appointmentId: r.appointment_id, kind, lang, type }));
     return true;
