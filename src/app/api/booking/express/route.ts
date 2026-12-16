@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createExpressBooking, checkConnection } from "@/lib/mangomint/staffApi";
 import { createTask } from "@/lib/ghl/client";
 import { trackExpressBooking, sweepUnconfirmed, listTracked } from "@/lib/mangomint/expressPending";
+import { alertLev } from "@/lib/alerts";
 
 // Called by Mia (GHL) when a client picked a time and gave name + phone.
 // Creates the appointment in Mangomint with Express Booking on, so Mangomint
@@ -101,8 +102,21 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, created: true });
     } catch (err) {
       console.error("[express-booking] failed, falling back to Yeva", err);
+      const msg = String(err).slice(0, 400);
+      const auth = /\b(401|403)\b|2FA|Login2FARequired|sign-in rejected|GHL_API_TOKEN/i.test(msg);
+      await alertLev(
+        auth ? "mangomint-auth" : "booking-failed",
+        auth ? "Mangomint sign-in broken, Mia can't book" : "Express Booking failed, Mia can't book",
+        `Mia tried to book ${SERVICE_NAME[serviceId] ?? `service ${serviceId}`} on ${date} at ${time} and Mangomint refused.\n\n` +
+          `What happened to the client: Yeva got a GHL task to book it by hand, and Mia sends the client the booking link.\n\n` +
+          (auth
+            ? "This looks like the Mangomint session expired or Mangomint asked for a 2FA code. Renew the sign-in with Yeva (she gets the code by text)."
+            : "This may be a change on Mangomint's side (their API) or a bad slot. If it repeats, the Express Booking code needs a look.") +
+          `\n\nError: ${msg}`,
+      );
     }
   } else {
+    await alertLev("booking-invalid-input", "Mia sent an incomplete booking", `Mia called Express Booking without a full name, phone, service, staff, date or time. Yeva got a task to book it by hand.\n\nService ${serviceId}, staff ${staffId}, ${date} ${time}. Name given: ${firstName ? "yes" : "no"}.`);
     console.error("[express-booking] invalid input, falling back to Yeva", JSON.stringify({ hasName: !!firstName, serviceId, staffId, date, time }));
   }
 
@@ -116,6 +130,7 @@ export async function POST(req: Request) {
       });
     } catch (err) {
       console.error("[express-booking] fallback task failed", err);
+      await alertLev("fallback-task-failed", "Booking failed AND Yeva's task failed", `Express Booking failed and the GHL task for Yeva could not be created either, so nobody was told to book this client by hand. Book it now:\n${summary}\n\nError: ${String(err).slice(0, 300)}`, { force: true });
     }
   }
   return NextResponse.json({ ok: true, created: false, fallback: "yeva_task" });

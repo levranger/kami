@@ -1,5 +1,5 @@
 import { sql } from "@/lib/db";
-import { createTask, findContactConversation, getMessages, sendDirectMessage } from "@/lib/ghl/client";
+import { createTask, findContactConversation, getMessages, sendDirectMessage, sendInstagramViaWorkflow } from "@/lib/ghl/client";
 import { resendFinalizeText } from "@/lib/mangomint/staffApi";
 
 // Tracks appointments Mia created with Express Booking until the client completes
@@ -185,6 +185,16 @@ function confirmedText(lang: Lang, name: string, when: string) {
   return `You're all set${name ? `, ${name}` : ""}! 🤍 Your appointment on ${when} is confirmed. We'll be waiting for you at Kami Aesthetics: 2999 NE 191st St, Suite 906 (9th floor), Aventura, across from Aventura Mall. Free parking downstairs. Map: ${MAPS_LINK} ✨ If anything changes, just message us here at least 24 hours ahead.`;
 }
 
+/** True if we already told the client (Mia or a person) in the last 2 days that they're confirmed. */
+export function alreadyToldAllSet(msgs: { direction?: string; body?: string; dateAdded?: string }[]): boolean {
+  const since = Date.now() - 48 * 3600 * 1000;
+  return msgs.some((m) => {
+    if (m.direction !== "outbound") return false;
+    if (m.dateAdded && Date.parse(m.dateAdded) < since) return false;
+    return /all set|you'?re confirmed|Suite 906|2999 NE 191|está confirmada|Готово/i.test(m.body ?? "");
+  });
+}
+
 function channelFor(lastMessageType?: string): "IG" | "FB" | "SMS" | null {
   const t = (lastMessageType ?? "").toUpperCase();
   if (t.includes("INSTAGRAM")) return "IG";
@@ -204,11 +214,18 @@ async function dmClient(r: Row, kind: "reminder" | "rehold" | "confirmed"): Prom
       return false;
     }
     const msgs = await getMessages(conv.id, 30);
+    if (kind === "confirmed" && alreadyToldAllSet(msgs)) {
+      console.log("[express-pending] confirmation already in thread, not repeating", r.appointment_id);
+      return true;
+    }
     const lang = detectLanguage(msgs.filter((m) => m.direction === "inbound").map((m) => m.body ?? ""));
     const name = (r.first_name || "").trim() || (lang === "es" ? "linda" : lang === "ru" ? "" : "Love");
     const when = whenText(r.appt_local, lang);
     const text = kind === "reminder" ? reminderText(lang, name, when) : kind === "confirmed" ? confirmedText(lang, (r.first_name || "").trim(), when) : reholdText(lang, name, when);
-    await sendDirectMessage(r.contact_id, type, text);
+    // Instagram goes through the GHL workflow so it counts as a workflow message and Mia keeps
+    // replying in this thread. Other channels still use the direct API.
+    if (type === "IG") await sendInstagramViaWorkflow(r.contact_id, text);
+    else await sendDirectMessage(r.contact_id, type, text);
     console.log("[express-pending] DM sent", JSON.stringify({ appointmentId: r.appointment_id, kind, lang, type }));
     return true;
   } catch (err) {
@@ -373,5 +390,5 @@ export async function latestForContact(contactId: string) {
   `) as { status: string; service: string; appt_local: string }[];
   return rows[0] ?? null;
 }
-export const _test = { whenText, detectLanguage, reminderText, reholdText, channelFor, toHHMM };
+export const _test = { whenText, detectLanguage, reminderText, reholdText, confirmedText, channelFor, toHHMM, alreadyToldAllSet };
 

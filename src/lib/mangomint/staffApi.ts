@@ -118,6 +118,13 @@ async function signIn(twoFactorCode: string | null = null): Promise<Session> {
  * Read-only check. With a 2FA code (typed by Lev/Yeva into the URL), signs in
  * fresh and stores the ~90 day session; without one, reuses the stored session.
  */
+/** Days since the stored Mangomint session was created (null if none yet). */
+export async function sessionAgeDays(): Promise<number | null> {
+  await loadSession();
+  const rows = (await sql`SELECT EXTRACT(EPOCH FROM now() - updated_at) / 86400 AS days FROM mangomint_staff_session WHERE id = 1`) as { days: number | string }[];
+  return rows.length ? Math.floor(Number(rows[0].days)) : null;
+}
+
 export async function checkConnection(phone: string, twoFactorCode?: string) {
   if (twoFactorCode) await signIn(twoFactorCode.replace(/\D/g, ""));
   const clientId = await findClientByPhone(phone);

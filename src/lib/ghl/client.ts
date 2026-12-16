@@ -110,6 +110,44 @@ export async function findContactConversation(contactId: string): Promise<GhlCon
   return data.conversations?.[0] ?? null;
 }
 
+/** Cheap read that proves the API token still works (used by the daily health check). */
+export async function pingGhl() {
+  const qs = new URLSearchParams({ locationId: GHL_LOCATION_ID, limit: "1" });
+  await ghl<unknown>(`/conversations/search?${qs}`);
+  return true;
+}
+
+/** Writes one contact custom field by its key (e.g. "express_confirm_message"). */
+export async function setContactField(contactId: string, key: string, value: string) {
+  return ghl<unknown>(`/contacts/${contactId}`, {
+    method: "PUT",
+    version: "2021-07-28",
+    body: JSON.stringify({ customFields: [{ key, field_value: value }] }),
+  });
+}
+
+export async function addContactTags(contactId: string, tags: string[]) {
+  return ghl<unknown>(`/contacts/${contactId}/tags`, { method: "POST", version: "2021-07-28", body: JSON.stringify({ tags }) });
+}
+
+export async function removeContactTags(contactId: string, tags: string[]) {
+  return ghl<unknown>(`/contacts/${contactId}/tags`, { method: "DELETE", version: "2021-07-28", body: JSON.stringify({ tags }) });
+}
+
+/**
+ * Sends an Instagram DM through GHL workflow "Kami 10 — Express Booking confirmed DM":
+ * we write the text into the contact field, then add the tag that triggers the workflow.
+ * Going through a workflow means GHL counts it as a workflow message, so Mia keeps
+ * working in that conversation (she only sleeps after manual messages).
+ */
+export const WORKFLOW_DM_TAG = "express-confirmed-ig";
+export async function sendInstagramViaWorkflow(contactId: string, message: string) {
+  await setContactField(contactId, "express_confirm_message", message);
+  // If a previous run left the tag on (workflow failed midway), clear it so "tag added" fires again.
+  await removeContactTags(contactId, [WORKFLOW_DM_TAG]).catch(() => undefined);
+  await addContactTags(contactId, [WORKFLOW_DM_TAG]);
+}
+
 /** Sends a DM/SMS to a contact on the given channel type ("IG", "FB", "SMS"). */
 export async function sendDirectMessage(contactId: string, type: "IG" | "FB" | "SMS", message: string) {
   return ghl<{ messageId?: string }>(`/conversations/messages`, {

@@ -1,1 +1,16 @@
-{"crons":[{"path":"/api/cron/morning-brief?slot=edt","schedule":"45 14 * * *"},{"path":"/api/cron/morning-brief?slot=est","schedule":"45 15 * * *"}]}
+{
+  "crons": [
+    {
+      "path": "/api/cron/morning-brief?slot=edt",
+      "schedule": "45 14 * * *"
+    },
+    {
+      "path": "/api/cron/morning-brief?slot=est",
+      "schedule": "45 15 * * *"
+    },
+    {
+      "path": "/api/cron/health",
+      "schedule": "20 12 * * *"
+    }
+  ]
+}
