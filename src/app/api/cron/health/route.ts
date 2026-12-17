@@ -3,6 +3,7 @@ import { sql } from "@/lib/db";
 import { alertLev } from "@/lib/alerts";
 import { pingGhl } from "@/lib/ghl/client";
 import { findClientByPhone, sessionAgeDays } from "@/lib/mangomint/staffApi";
+import { checkMissedBookings } from "@/lib/missedBookings";
 
 // Daily health check for the booking automation (Vercel Cron, "Authorization: Bearer <CRON_SECRET>").
 // Emails Lev when something is broken or about to break, BEFORE a client hits it:
@@ -14,6 +15,7 @@ import { findClientByPhone, sessionAgeDays } from "@/lib/mangomint/staffApi";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 120;
 
 const SESSION_WARN_DAYS = Number(process.env.MANGOMINT_SESSION_WARN_DAYS ?? 75);
 const KAMI_PHONE = "9544697153";
@@ -51,6 +53,10 @@ export async function GET(req: Request) {
   if (hours === null || hours > 48) {
     problems.push(`No Mangomint webhook in ${hours ?? "?"} hours. Booking confirmations and the automatic "you're all set" DM depend on it. Check Mangomint Settings, Webhooks.`);
   }
+
+  // Also run the missed-booking safety net daily, in case no webhook arrived to trigger it.
+  const missed = await checkMissedBookings({ force: true }).catch((err) => { console.error("[health] missed-bookings failed", err); return null; });
+  results.missedBookingsChecked = String(missed?.checked ?? "failed");
 
   const test = new URL(req.url).searchParams.get("test") === "1";
   if (problems.length) {

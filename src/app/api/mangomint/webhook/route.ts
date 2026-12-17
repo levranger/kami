@@ -3,6 +3,8 @@ import { parseMangomintEvent } from "@/lib/mangomint/parse";
 import { logEvent, upsertAppointment } from "@/lib/mangomint/store";
 import { classifyMangomintEvent } from "@/lib/mangomint/classify";
 import { onMangomintWebhook, sweepUnconfirmed } from "@/lib/mangomint/expressPending";
+import { waitUntil } from "@vercel/functions";
+import { checkMissedBookings } from "@/lib/missedBookings";
 
 // Receives Mangomint webhooks (appointment created/updated/deleted, sale
 // completed), stores them, and forwards the raw event to GoHighLevel.
@@ -34,6 +36,8 @@ async function forwardToGHL(body: string) {
     }
   }
 }
+
+export const maxDuration = 60;
 
 export async function POST(req: Request) {
   const secret = process.env.MANGOMINT_WEBHOOK_SECRET;
@@ -76,6 +80,10 @@ export async function POST(req: Request) {
   if (results[0].status === "rejected") console.error("[mangomint-webhook] store failed", results[0].reason);
   else console.log("[mangomint-webhook] stored", parsed.appointmentId);
   if (results[1].status === "rejected") console.error("[mangomint-webhook] express tracking failed", results[1].reason);
+
+  // Safety net for DMs where a client picked a time and sent a phone but no booking exists.
+  // Runs after the response (at most hourly) so Mangomint never waits on it.
+  waitUntil(checkMissedBookings().catch((err) => console.error("[missed-bookings] failed", err)));
 
   // Always 200 so Mangomint doesn't retry endlessly; errors are in the logs.
   return NextResponse.json({ ok: true });

@@ -168,6 +168,13 @@ export async function findClientByPhone(phone: string): Promise<number | null> {
   return hit ? hit.id : null;
 }
 
+/** Read-only: does this client have an appointment (not cancelled) created in the last `days` days? */
+export async function hasRecentAppointment(clientId: number, days = 4): Promise<boolean> {
+  const tl = await mm<{ appointmentsById?: Record<string, { createdAt?: string; cancelledAt?: string | null }> }>("GET", `/api/v1/clients/${clientId}/timeline`);
+  const since = Date.now() - days * 86400 * 1000;
+  return Object.values(tl.appointmentsById ?? {}).some((a) => !a.cancelledAt && a.createdAt && Date.parse(a.createdAt) >= since);
+}
+
 export async function createClient(firstName: string, lastName: string, phone: string): Promise<number> {
   const data = await mm<Record<string, unknown>>("PUT", "/api/v1/clients", {
     firstName, lastName, email: null, phone: digits(phone), source: "Instagram DM (Mia)", sendReminderText: true, findClientMatch: true,
