@@ -185,13 +185,14 @@ function confirmedText(lang: Lang, name: string, when: string) {
   return `You're all set${name ? `, ${name}` : ""}! 🤍 Your appointment on ${when} is confirmed. We'll be waiting for you at Kami Aesthetics: 2999 NE 191st St, Suite 906 (9th floor), Aventura, across from Aventura Mall. Free parking downstairs. Map: ${MAPS_LINK} ✨ If anything changes, just message us here at least 24 hours ahead.`;
 }
 
-/** True if we already told the client (Mia or a person) in the last 2 days that they're confirmed. */
+/** True if we already sent the client our address/map in the last 2 days (only done once they're confirmed).
+ *  Deliberately not "all set": Mia sometimes says that while the time is only held. */
 export function alreadyToldAllSet(msgs: { direction?: string; body?: string; dateAdded?: string }[]): boolean {
   const since = Date.now() - 48 * 3600 * 1000;
   return msgs.some((m) => {
     if (m.direction !== "outbound") return false;
     if (m.dateAdded && Date.parse(m.dateAdded) < since) return false;
-    return /all set|you'?re confirmed|Suite 906|2999 NE 191|está confirmada|Готово/i.test(m.body ?? "");
+    return /Suite 906|2999 NE 191|google\.com\/maps|maps\.app\.goo|goo\.gl\/maps/i.test(m.body ?? "");
   });
 }
 
