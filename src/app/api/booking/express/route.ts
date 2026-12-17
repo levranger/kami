@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { createExpressBooking, checkConnection } from "@/lib/mangomint/staffApi";
 import { createTask } from "@/lib/ghl/client";
-import { trackExpressBooking, sweepUnconfirmed, listTracked } from "@/lib/mangomint/expressPending";
+import { trackExpressBooking, trackConfirmedBooking, sweepUnconfirmed, listTracked } from "@/lib/mangomint/expressPending";
+import { waitUntil } from "@vercel/functions";
 import { alertLev } from "@/lib/alerts";
 
 // Called by Mia (GHL) when a client picked a time and gave name + phone.
@@ -35,6 +36,8 @@ type Body = {
 
 // Read-only health check: signs in and looks up a client by phone.
 // GET /api/booking/express?key=...&checkPhone=5617229464[&code=<2FA code from Mangomint>]
+export const maxDuration = 60;
+
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const secret = process.env.EXPRESS_BOOKING_SECRET;
@@ -86,6 +89,21 @@ export async function POST(req: Request) {
       const r = await createExpressBooking({ firstName, lastName, phone, serviceId, staffId, startLocal: `${date}T${time}`, durationMins, notes: b.notes });
       console.log("[express-booking] created", JSON.stringify({ clientId: r.clientId, serviceId, staffId, date, time }));
       const appt = (r.appointment as { appointment?: { id?: unknown } })?.appointment;
+      if (r.confirmed && appt?.id !== undefined) {
+        // Existing client with a valid card on file: booked and confirmed directly, no link.
+        waitUntil(
+          trackConfirmedBooking({
+            appointmentId: String(appt.id),
+            contactId: b.contactId ?? null,
+            firstName,
+            service: SERVICE_NAME[serviceId] ?? `service ${serviceId}`,
+            serviceId,
+            staffId,
+            apptLocal: `${date}T${time}`,
+          }).catch((err) => console.error("[express-booking] confirmed tracking failed", err)),
+        );
+        return NextResponse.json({ ok: true, created: true, confirmed: true });
+      }
       if (appt?.id !== undefined) {
         await trackExpressBooking({
           appointmentId: String(appt.id),
@@ -99,7 +117,7 @@ export async function POST(req: Request) {
         }).catch((err) => console.error("[express-booking] tracking failed", err));
       }
       await sweepUnconfirmed().catch((err) => console.error("[express-booking] sweep failed", err));
-      return NextResponse.json({ ok: true, created: true });
+      return NextResponse.json({ ok: true, created: true, confirmed: false });
     } catch (err) {
       console.error("[express-booking] failed, falling back to Yeva", err);
       const msg = String(err).slice(0, 400);
@@ -133,5 +151,5 @@ export async function POST(req: Request) {
       await alertLev("fallback-task-failed", "Booking failed AND Yeva's task failed", `Express Booking failed and the GHL task for Yeva could not be created either, so nobody was told to book this client by hand. Book it now:\n${summary}\n\nError: ${String(err).slice(0, 300)}`, { force: true });
     }
   }
-  return NextResponse.json({ ok: true, created: false, fallback: "yeva_task" });
+  return NextResponse.json({ ok: true, created: false, confirmed: false, fallback: "yeva_task" });
 }

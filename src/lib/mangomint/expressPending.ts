@@ -110,6 +110,32 @@ export async function trackExpressBooking(input: {
   `;
 }
 
+/**
+ * An existing client with a card on file was booked directly (no Express link). Record it as
+ * confirmed right away and send the "all set + address" DM a little after Mia's own reply.
+ */
+export async function trackConfirmedBooking(input: {
+  appointmentId: string;
+  contactId: string | null;
+  firstName: string;
+  service: string;
+  apptLocal: string;
+  serviceId: number;
+  staffId: number;
+}, delayMs = 20_000) {
+  await ensureSchema();
+  const r = (await sql`
+    INSERT INTO express_pending (appointment_id, contact_id, first_name, service, appt_local, signals, service_id, staff_id, status, status_at)
+    VALUES (${input.appointmentId}, ${input.contactId}, ${input.firstName}, ${input.service}, ${input.apptLocal},
+            ${JSON.stringify({ created: "direct-confirmed (card on file)" })}, ${input.serviceId}, ${input.staffId}, 'confirmed', now())
+    ON CONFLICT (appointment_id) DO NOTHING
+    RETURNING appointment_id, contact_id, first_name, service, appt_local, service_id, staff_id, rehold_count
+  `) as Row[];
+  if (!r.length) return;
+  if (delayMs) await new Promise((res) => setTimeout(res, delayMs));
+  await dmClient(r[0], "confirmed");
+}
+
 /** Called for every Mangomint webhook. Updates tracked Express Bookings. */
 export async function onMangomintWebhook(payload: unknown) {
   const root = obj(payload) ?? {};

@@ -214,8 +214,34 @@ export type ExpressBookingInput = {
   notes?: string;
 };
 
+type SavedCard = { expMonth?: number | string; expYear?: number | string };
+
+/** Pure: true if any saved card is still valid at `now` (cards are valid through the end of their expiry month). */
+export function hasValidSavedCard(cards: SavedCard[] | undefined, now = new Date()): boolean {
+  return (cards ?? []).some((c) => {
+    const m = Number(c.expMonth);
+    let y = Number(c.expYear);
+    if (!m || !y) return false;
+    if (y < 100) y += 2000;
+    return new Date(Date.UTC(y, m, 1)).getTime() > now.getTime(); // first day after the expiry month
+  });
+}
+
+/** Read-only: does this existing client already have a valid card on file in Mangomint? */
+export async function clientHasValidCard(clientId: number): Promise<boolean> {
+  const c = await mm<{ savedCards?: SavedCard[] }>("GET", `/api/v1/clients/${clientId}`);
+  return hasValidSavedCard(c.savedCards);
+}
+
+/**
+ * Books for Mia. New clients (or no valid card): Express Booking, the client must add a card
+ * through Mangomint's text. Existing clients with a valid card on file: a regular, confirmed
+ * appointment, no link to complete (Mangomint sends its normal booking confirmation).
+ */
 export async function createExpressBooking(input: ExpressBookingInput) {
-  const clientId = (await findClientByPhone(input.phone)) ?? (await createClient(input.firstName, input.lastName, input.phone));
+  const existingId = await findClientByPhone(input.phone);
+  const clientId = existingId ?? (await createClient(input.firstName, input.lastName, input.phone));
+  const confirmedNow = existingId !== null && (await clientHasValidCard(existingId).catch(() => false));
   const appt = await mm<Record<string, unknown>>("PUT", "/api/v1/appointments", {
     clientId,
     notes: input.notes ?? null,
@@ -241,16 +267,20 @@ export async function createExpressBooking(input: ExpressBookingInput) {
     appClientSupportsFileAttachments: true,
     appointmentGroupId: null,
     fileAttachmentIds: [],
-    sendClientUpdateNotification: false,
-    requireFinalizationSettings: {
-      deadlineInMins: EXPRESS_DEADLINE_MINS,
-      requireCardOnFile: true,
-      requirePrepay: false,
-      prepayDepositFlat: null,
-      prepayDepositPct: null,
-    },
+    sendClientUpdateNotification: confirmedNow,
+    ...(confirmedNow
+      ? {}
+      : {
+          requireFinalizationSettings: {
+            deadlineInMins: EXPRESS_DEADLINE_MINS,
+            requireCardOnFile: true,
+            requirePrepay: false,
+            prepayDepositFlat: null,
+            prepayDepositPct: null,
+          },
+        }),
   });
-  return { clientId, appointment: appt };
+  return { clientId, appointment: appt, confirmed: confirmedNow };
 }
 
 /** Re-sends Mangomint's "complete your booking" text; this also resets the Express Booking deadline (works on expired ones too). */
