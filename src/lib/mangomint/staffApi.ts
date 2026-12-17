@@ -177,7 +177,7 @@ export async function hasRecentAppointment(clientId: number, days = 4): Promise<
 
 export async function createClient(firstName: string, lastName: string, phone: string): Promise<number> {
   const data = await mm<Record<string, unknown>>("PUT", "/api/v1/clients", {
-    firstName, lastName, email: null, phone: digits(phone), source: "Instagram DM (Mia)", sendReminderText: true, findClientMatch: true,
+    firstName, lastName, email: null, phone: digits(phone), source: "Instagram DM (Mia)", sendReminderText: true, findClientMatch: false,
   });
   const pick = (v: unknown): number | undefined => {
     if (!v || typeof v !== "object") return undefined;
@@ -198,7 +198,7 @@ export async function createClient(firstName: string, lastName: string, phone: s
     keys: Object.keys(data ?? {}),
     nested: Object.fromEntries(Object.entries(data ?? {}).filter(([, v]) => v && typeof v === "object").map(([k, v]) => [k, Object.keys(v as object).slice(0, 15)])),
   }));
-  const found = await findClientByPhone(phone);
+  const found = await findClientForBooking(phone, firstName, lastName);
   if (found) return found;
   throw new Error("Mangomint client create returned no id");
 }
@@ -238,8 +238,35 @@ export async function clientHasValidCard(clientId: number): Promise<boolean> {
  * through Mangomint's text. Existing clients with a valid card on file: a regular, confirmed
  * appointment, no link to complete (Mangomint sends its normal booking confirmation).
  */
+const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-zа-яё]/g, "");
+
+/** Pure: among clients sharing a phone, the one whose first (or last) name matches the person booking. */
+export function pickClientByName<T extends { firstName?: string; lastName?: string }>(list: T[], firstName: string, lastName: string): T | null {
+  const f = norm(firstName), l = norm(lastName);
+  return (
+    list.find((c) => f && norm(c.firstName ?? "") === f) ??
+    list.find((c) => l && norm(c.lastName ?? "") === l && (!f || norm(c.firstName ?? "").startsWith(f.slice(0, 3)))) ??
+    null
+  );
+}
+
+/**
+ * The existing client for this booking: same phone AND matching name. A shared family phone
+ * (mom's number, daughter booking) must not book on someone else's profile or card.
+ */
+export async function findClientForBooking(phone: string, firstName: string, lastName: string): Promise<number | null> {
+  const d = digits(phone);
+  const data = await mm<Record<string, unknown>>("POST", "/api/v1/appointments/client-search", {
+    text: d, includePackages: false, includeMemberships: true, includeClientServiceSettings: true,
+  });
+  const list = ((data.clients ?? data.results ?? data.items ?? []) as { id: number; phone?: string; mobilePhone?: string; firstName?: string; lastName?: string }[])
+    .filter((c) => digits(String(c.phone ?? c.mobilePhone ?? "")) === d);
+  if (list.length > 1) console.log("[mangomint-staff] shared phone", JSON.stringify({ matches: list.length }));
+  return pickClientByName(list, firstName, lastName)?.id ?? null;
+}
+
 export async function createExpressBooking(input: ExpressBookingInput) {
-  const existingId = await findClientByPhone(input.phone);
+  const existingId = await findClientForBooking(input.phone, input.firstName, input.lastName);
   const clientId = existingId ?? (await createClient(input.firstName, input.lastName, input.phone));
   const confirmedNow = existingId !== null && (await clientHasValidCard(existingId).catch(() => false));
   const appt = await mm<Record<string, unknown>>("PUT", "/api/v1/appointments", {
