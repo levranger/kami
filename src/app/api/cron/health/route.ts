@@ -4,6 +4,7 @@ import { alertLev } from "@/lib/alerts";
 import { pingGhl } from "@/lib/ghl/client";
 import { findClientByPhone, sessionAgeDays } from "@/lib/mangomint/staffApi";
 import { checkMissedBookings } from "@/lib/missedBookings";
+import { sweepUnconfirmed } from "@/lib/mangomint/expressPending";
 
 // Daily health check for the booking automation (Vercel Cron, "Authorization: Bearer <CRON_SECRET>").
 // Emails Lev when something is broken or about to break, BEFORE a client hits it:
@@ -55,8 +56,10 @@ export async function GET(req: Request) {
   }
 
   // Also run the missed-booking safety net daily, in case no webhook arrived to trigger it.
+  const swept = await sweepUnconfirmed().catch((err) => { console.error("[health] express sweep failed", err); return null; });
   const missed = await checkMissedBookings({ force: true }).catch((err) => { console.error("[health] missed-bookings failed", err); return null; });
   results.missedBookingsChecked = String(missed?.checked ?? "failed");
+  results.expressSwept = String(swept ?? "failed");
 
   const test = new URL(req.url).searchParams.get("test") === "1";
   if (problems.length) {

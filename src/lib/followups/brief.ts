@@ -1,6 +1,7 @@
 import { sql } from "@/lib/db";
 import { createTask, getContact, getMessages, listRecentConversations, type GhlConversation } from "@/lib/ghl/client";
 import { digitsOnly } from "@/lib/mangomint/parse";
+import { expressStats } from "@/lib/mangomint/expressPending";
 
 // Morning follow-up brief for the Kami team.
 // Reads recent Instagram/Facebook chats from GoHighLevel, asks the AI which ones
@@ -256,7 +257,8 @@ export async function buildBrief({ dryRun }: { dryRun: boolean }) {
     }
   }
 
-  return { today, conversations: convs.length, reviewed, items, errors };
+  const express = await expressStats(1).catch((e) => { errors.push(`express stats: ${(e as Error).message}`); return null; });
+  return { today, conversations: convs.length, reviewed, items, errors, express };
 }
 
 export function renderEmail(brief: Awaited<ReturnType<typeof buildBrief>>) {
@@ -284,6 +286,7 @@ ${section("Promised to get back (due today)", dueToday.filter((i) => i.kind === 
 ${section("Went quiet, worth a personal follow up", dueToday.filter((i) => i.kind === "ghosted"))}
 ${section("Scheduled for later (task created with the date they gave)", later)}
 ${dueToday.length + later.length === 0 ? '<p style="font-family:Arial">Nothing new today 🎉</p>' : ""}
+${brief.express ? `<p style="font-family:Arial;font-size:13px;color:#666;margin-top:20px">Mia holds in the last 24h: ${brief.express.total} created, ${brief.express.confirmed} confirmed, ${brief.express.pending} still waiting, ${brief.express.expired} expired (${brief.express.rebookDm} asked to rebook), ${brief.express.reheld} re-held.</p>` : ""}
 </div>`;
   const subject = `Kami morning list: ${dueToday.filter((i) => i.kind === "waiting_on_us").length} waiting, ${dueToday.filter((i) => i.kind === "promised_date").length} promised, ${dueToday.filter((i) => i.kind === "ghosted").length} quiet`;
   return { subject, html, count: dueToday.length + later.length };

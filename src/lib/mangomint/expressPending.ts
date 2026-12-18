@@ -1,6 +1,6 @@
 import { sql } from "@/lib/db";
 import { createTask, findContactConversation, getMessages, sendDirectMessage, sendInstagramViaWorkflow } from "@/lib/ghl/client";
-import { resendFinalizeText } from "@/lib/mangomint/staffApi";
+import { getAppointmentState, resendFinalizeText } from "@/lib/mangomint/staffApi";
 
 // Tracks appointments Mia created with Express Booking until the client completes
 // them (adds a card in Mangomint's link).
@@ -58,6 +58,8 @@ function ensureSchema() {
       await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS staff_id int`;
       await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS deadline_at timestamptz`;
       await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS rehold_count int NOT NULL DEFAULT 0`;
+      await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS lastcall_at timestamptz`;
+      await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS rebook_dm_at timestamptz`;
       // Jenny Mendieta (appt 2972) was re-held by hand on Dec 13 at 10:00 AM ET and DMed; record that once.
       const fixed = await sql`
         UPDATE express_pending SET created_at = '2026-12-13T15:00:00Z', deadline_at = '2026-12-14T15:00:00Z',
@@ -202,6 +204,21 @@ function reholdText(lang: Lang, name: string, when: string) {
   return `Hi ${name}! 🤍 The link to confirm your appointment on ${when} expired, so I held the same time for you again. You'll get a new text from Kami, just open it and confirm to lock in your spot ✨`;
 }
 
+// A few hours before the hold expires (still inside Meta's 24h reply window).
+function lastCallText(lang: Lang, name: string, when: string) {
+  if (lang === "es") return `¡Hola ${name}! 🤍 Tu horario del ${when} sigue apartado, pero el enlace de Kami vence en unas horas. Ábrelo y confírmalo para no perder tu cita ✨`;
+  if (lang === "ru") return `Здравствуйте${name ? `, ${name}` : ""}! 🤍 Ваше время на ${when} пока за вами, но ссылка от Kami скоро истечёт. Откройте её и подтвердите, чтобы не потерять запись ✨`;
+  return `Hi ${name}! 🤍 Your time on ${when} is still held, but the link from Kami expires in a few hours. Just open it and confirm so you don't lose your spot ✨`;
+}
+
+// The hold expired and couldn't be re-held: ask to rebook. Mia picks it up when they reply.
+function rebookText(lang: Lang, name: string, when: string, service?: string | null) {
+  const svc = (service ?? "").trim();
+  if (lang === "es") return `¡Hola ${name}! 🤍 Tu reserva del ${when} venció antes de confirmarse. ¿Quieres que te busque un nuevo horario${svc ? ` para tu ${svc}` : ""}? Respóndeme y te paso las opciones ✨`;
+  if (lang === "ru") return `Здравствуйте${name ? `, ${name}` : ""}! 🤍 Бронь на ${when} истекла до подтверждения. Подобрать вам новое время${svc ? ` (${svc})` : ""}? Напишите, и я пришлю свободные варианты ✨`;
+  return `Hi ${name}! 🤍 Your hold for ${when} expired before it was confirmed. Want me to find you a new time${svc ? ` for your ${svc}` : ""}? Just reply and I'll send you the openings ✨`;
+}
+
 // Full Google Maps link (never a shortened link; Meta treats those as a scam signal).
 const MAPS_LINK = "https://www.google.com/maps/search/?api=1&query=Kami+Aesthetics+2999+NE+191st+St+Suite+906+Aventura+FL+33180";
 
@@ -231,7 +248,7 @@ function channelFor(lastMessageType?: string): "IG" | "FB" | "SMS" | null {
 }
 
 /** DMs a contact in their language on the channel they last used. Returns false if it couldn't. */
-async function dmClient(r: Row, kind: "reminder" | "rehold" | "confirmed"): Promise<boolean> {
+async function dmClient(r: Row, kind: "reminder" | "rehold" | "confirmed" | "lastcall" | "rebook"): Promise<boolean> {
   if (!r.contact_id) return false;
   try {
     const conv = await findContactConversation(r.contact_id);
@@ -248,7 +265,12 @@ async function dmClient(r: Row, kind: "reminder" | "rehold" | "confirmed"): Prom
     const lang = detectLanguage(msgs.filter((m) => m.direction === "inbound").map((m) => m.body ?? ""));
     const name = (r.first_name || "").trim() || (lang === "es" ? "linda" : lang === "ru" ? "" : "Love");
     const when = whenText(r.appt_local, lang);
-    const text = kind === "reminder" ? reminderText(lang, name, when) : kind === "confirmed" ? confirmedText(lang, (r.first_name || "").trim(), when) : reholdText(lang, name, when);
+    const text =
+      kind === "reminder" ? reminderText(lang, name, when)
+      : kind === "confirmed" ? confirmedText(lang, (r.first_name || "").trim(), when)
+      : kind === "lastcall" ? lastCallText(lang, name, when)
+      : kind === "rebook" ? rebookText(lang, name, when, r.service)
+      : reholdText(lang, name, when);
     // Instagram goes through the GHL workflow so it counts as a workflow message and Mia keeps
     // replying in this thread. Other channels still use the direct API.
     if (type === "IG") await sendInstagramViaWorkflow(r.contact_id, text);
@@ -354,6 +376,22 @@ export async function sweepUnconfirmed(): Promise<number> {
     if (!ok) await yevaTask(r, `Express Booking not confirmed: ${r.first_name}`, `${r.first_name} hasn't confirmed ${r.service} on ${r.appt_local.replace("T", " at ")} yet and I couldn't DM a reminder. Please nudge them, or resend the link from the appointment in Mangomint (Resend Text To Complete).`);
   }
 
+  // 1b. Last call DM ~4h before the deadline, while still inside Meta's 24h window.
+  if (miamiHour() >= 8 && miamiHour() < 21) {
+    const lastcall = (await sql`
+      UPDATE express_pending SET lastcall_at = now()
+      WHERE status = 'pending' AND lastcall_at IS NULL
+        AND coalesce(deadline_at, created_at + interval '24 hours') BETWEEN now() AND now() + interval '5 hours'
+        AND created_at < now() - interval '6 hours'
+        AND appt_local > to_char(now() AT TIME ZONE 'America/New_York', 'YYYY-MM-DD"T"HH24:MI')
+      RETURNING appointment_id, contact_id, first_name, service, appt_local, service_id, staff_id, rehold_count
+    `) as Row[];
+    for (const r of lastcall) {
+      acted++;
+      await dmClient(r, "lastcall");
+    }
+  }
+
   // 2. Expired: claim rows past their deadline whose appointment is still in the future.
   const expired = (await sql`
     UPDATE express_pending SET status = 'expiring', status_at = now()
@@ -364,6 +402,18 @@ export async function sweepUnconfirmed(): Promise<number> {
   `) as Row[];
   for (const r of expired) {
     acted++;
+    // Check Mangomint first: someone may have confirmed it or re-held it by hand.
+    const st = await getAppointmentState(r.appointment_id);
+    if (st?.finalizedAt) {
+      await sql`UPDATE express_pending SET status = 'confirmed', status_at = now() WHERE appointment_id = ${r.appointment_id}`;
+      continue;
+    }
+    if (st && !st.cancelledAt && st.finalizeDeadlineAt && new Date(st.finalizeDeadlineAt).getTime() > Date.now()) {
+      await sql`UPDATE express_pending SET status = 'pending', status_at = now(), deadline_at = ${st.finalizeDeadlineAt},
+        lastcall_at = NULL, rehold_count = GREATEST(rehold_count, 1) WHERE appointment_id = ${r.appointment_id}`;
+      console.log("[express-pending] re-held outside the server, deadline updated", r.appointment_id);
+      continue;
+    }
     let reheld = false;
     if (r.rehold_count < 1 && r.service_id && r.staff_id) {
       const free = await slotIsFree(r.service_id, r.staff_id, r.appt_local);
@@ -387,12 +437,17 @@ export async function sweepUnconfirmed(): Promise<number> {
     }
     if (!reheld) {
       await sql`UPDATE express_pending SET status = 'expired', status_at = now() WHERE appointment_id = ${r.appointment_id}`;
+      // Ask the client to rebook (Mia takes it from their reply). Night hours wait for the morning task instead.
+      const dmOk = miamiHour() >= 8 && miamiHour() < 21 ? await dmClient(r, "rebook") : false;
+      if (dmOk) await sql`UPDATE express_pending SET rebook_dm_at = now() WHERE appointment_id = ${r.appointment_id}`;
       await yevaTask(
         r,
         `Express Booking expired: ${r.first_name}`,
         `${r.first_name}'s ${r.service} on ${r.appt_local.replace("T", " at ")} expired without confirmation` +
           (r.rehold_count ? " (already re-held once)" : "") +
-          `. If the time is still open you can use Resend Text To Complete on the canceled appointment in Mangomint (it resets the deadline), or offer a new time in the DM.`,
+          (dmOk
+            ? `. I DMed them asking to pick a new time, Mia will rebook them if they reply. Only step in if they don't answer by tomorrow.`
+            : `. I could not DM them. If the time is still open use Resend Text To Complete on the canceled appointment in Mangomint (it resets the deadline), or offer a new time in the DM.`),
       );
     }
   }
@@ -419,3 +474,25 @@ export async function latestForContact(contactId: string) {
 }
 export const _test = { whenText, detectLanguage, reminderText, reholdText, confirmedText, channelFor, toHHMM, alreadyToldAllSet };
 
+
+
+/** Express Booking counts for the morning brief (holds created in the last `days` days). */
+export async function expressStats(days = 1) {
+  await ensureSchema();
+  const rows = (await sql`
+    SELECT status, count(*)::int AS n, count(*) FILTER (WHERE rehold_count > 0)::int AS reheld,
+      count(*) FILTER (WHERE rebook_dm_at IS NOT NULL)::int AS rebook_dm
+    FROM express_pending WHERE created_at > now() - make_interval(days => ${days})
+    GROUP BY status
+  `) as { status: string; n: number; reheld: number; rebook_dm: number }[];
+  const by = (k: string) => rows.find((r) => r.status === k)?.n ?? 0;
+  return {
+    total: rows.reduce((a, r) => a + r.n, 0),
+    confirmed: by("confirmed"),
+    pending: by("pending") + by("expiring"),
+    expired: by("expired"),
+    canceled: by("canceled"),
+    reheld: rows.reduce((a, r) => a + r.reheld, 0),
+    rebookDm: rows.reduce((a, r) => a + r.rebook_dm, 0),
+  };
+}

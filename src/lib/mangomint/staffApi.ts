@@ -276,6 +276,7 @@ export async function createExpressBooking(input: ExpressBookingInput) {
     parts: [{
       durationInMins: input.durationMins,
       serviceId: String(input.serviceId),
+      ...(priceFromNotes(input.notes) ? { price: priceFromNotes(input.notes) } : {}),
       startAtLocal: input.startLocal,
       processingTimeDuration: null,
       finishingTimeDuration: null,
@@ -311,6 +312,29 @@ export async function createExpressBooking(input: ExpressBookingInput) {
 }
 
 /** Re-sends Mangomint's "complete your booking" text; this also resets the Express Booking deadline (works on expired ones too). */
+/** Current state of one appointment (deadline, cancelled, finalized), or null if it can't be read. */
+export async function getAppointmentState(appointmentId: string | number): Promise<{ finalizeDeadlineAt: string | null; cancelledAt: string | null; finalizedAt: string | null } | null> {
+  try {
+    const d = await mm<Record<string, unknown>>("GET", `/api/v1/appointments/${appointmentId}`);
+    const a = ((d.appointment ?? d) as Record<string, unknown>) || {};
+    return {
+      finalizeDeadlineAt: (a.finalizeDeadlineAt as string) ?? null,
+      cancelledAt: (a.cancelledAt as string) ?? null,
+      finalizedAt: (a.finalizedAt as string) ?? null,
+    };
+  } catch (err) {
+    console.error("[mangomint-staff] appointment state failed", appointmentId, err);
+    return null;
+  }
+}
+
+/** The offer price written in Mia's notes ("Half syringe lip filler 0.5 mL $399" -> "399"). Null if none or ambiguous. */
+export function priceFromNotes(notes?: string | null): string | null {
+  const all = [...String(notes ?? "").matchAll(/\$\s?(\d{1,4}(?:\.\d{2})?)(?!\d)/g)].map((m) => m[1]);
+  const uniq = [...new Set(all)];
+  return uniq.length === 1 ? uniq[0] : null;
+}
+
 export async function resendFinalizeText(appointmentId: string | number) {
   return mm<unknown>("POST", `/api/v1/appointments/${appointmentId}/resend-finalize-notifications`, {});
 }
