@@ -1,20 +1,14 @@
 import { NextResponse } from "next/server";
-import { changeVisit, liveDeps, type ChangeInput, type Outcome, type Visit } from "@/lib/mangomint/changeVisit";
-import { syncTracked } from "@/lib/mangomint/expressPending";
+import { changeVisit, liveDeps, type ChangeInput, type Outcome, type Visit } from "./changeVisit";
+import { syncTracked } from "./expressPending";
 import { createTask } from "@/lib/ghl/client";
 import { alertLev } from "@/lib/alerts";
 
-// Called by Mia (GHL) to look up, move or cancel a client's own visit.
+// Answers Mia (GHL) when she looks up, moves or cancels a client's own visit.
 // The client must give the phone AND last name on the booking.
-// POST /api/booking/change?key=<EXPRESS_BOOKING_SECRET>
-// { contactId, action: "lookup" | "move" | "cancel", phone, lastName, currentDate, currentTime, newDate, newTime, reason }
-//
-// Always answers with the same fields, because GHL maps fields from its test call.
+// { contactId, action: "lookup" | "move" | "cancel", phone, lastName (or last_name),
+//   currentDate, currentTime, newDate, newTime, reason }
 // If it can't be done, Yeva gets a task with everything needed to finish it.
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-export const maxDuration = 60;
 
 const YEVA_USER_ID = process.env.MORNING_BRIEF_ASSIGNEE ?? "NHvoFD7uCvjGoEiAUrQI";
 const FOLLOW_UP_DAYS = 5;
@@ -36,21 +30,12 @@ function reply(outcome: string, done: boolean, message: string, v?: Visit) {
   });
 }
 
-export async function POST(req: Request) {
-  const secret = process.env.EXPRESS_BOOKING_SECRET;
-  if (!secret || new URL(req.url).searchParams.get("key") !== secret) return NextResponse.json({ ok: false }, { status: 401 });
-
-  let b: Record<string, unknown>;
-  try {
-    b = (await req.json()) as Record<string, unknown>;
-  } catch {
-    return NextResponse.json({ ok: false, error: "invalid json" }, { status: 400 });
-  }
-
+/** Runs one lookup, move or cancel and answers with the same fields every time. Callers check the key first. */
+export async function handleVisitChange(b: Record<string, unknown>) {
   const action = s(b.action).toLowerCase() as ChangeInput["action"];
   if (!["lookup", "move", "cancel"].includes(action)) return reply("bad_request", false, "Use action lookup, move or cancel.");
   const input: ChangeInput = {
-    action, phone: s(b.phone), lastName: s(b.lastName),
+    action, phone: s(b.phone), lastName: s(b.lastName ?? b.last_name),
     currentDate: s(b.currentDate) || undefined, currentTime: s(b.currentTime) || undefined,
     newDate: s(b.newDate) || undefined, newTime: s(b.newTime) || undefined,
   };
