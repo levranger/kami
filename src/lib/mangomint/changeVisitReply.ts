@@ -20,13 +20,15 @@ const when = (local: string) =>
 const services = (v: Visit) => [...new Set(v.appointmentParts.map((p) => SERVICE[p.serviceId] ?? "treatment"))].join(" + ");
 const describe = (v: Visit) => `${services(v)}, ${when(v.startAtLocal)}`;
 
-function reply(outcome: string, done: boolean, message: string, v?: Visit) {
+function reply(outcome: string, done: boolean, message: string, v?: Visit, all: Visit[] = v ? [v] : []) {
   return NextResponse.json({
     ok: true, done, outcome, message,
     date: v?.startAtLocal.slice(0, 10) ?? "",
     time: v?.startAtLocal.slice(11, 16) ?? "",
     serviceId: v?.appointmentParts[0]?.serviceId ?? 0,
     staffId: v?.appointmentParts[0]?.staffId ?? 0,
+    // Machine-readable list, so Mia can check availability for the right service and provider.
+    visits: all.map((x) => `${x.startAtLocal.slice(0, 10)} ${x.startAtLocal.slice(11, 16)} serviceId ${x.appointmentParts[0]?.serviceId} staffId ${x.appointmentParts[0]?.staffId}`).join("; "),
   });
 }
 
@@ -76,9 +78,9 @@ export async function handleVisitChange(b: Record<string, unknown>) {
 
   switch (r.outcome) {
     case "found":
-      return reply("found", true, `Upcoming: ${r.visits.map(describe).join("; ")}.`, r.visits[0]);
+      return reply("found", true, `Upcoming: ${r.visits.map(describe).join("; ")}.`, r.visits[0], r.visits);
     case "choose":
-      return reply("choose", false, `Nothing was changed. Ask which visit they mean: ${r.visits.map(describe).join("; ")}.`);
+      return reply("choose", false, `Nothing was changed. Ask which visit they mean: ${r.visits.map(describe).join("; ")}.`, undefined, r.visits);
     case "not_found":
       return reply("not_found", false, "Nothing was changed. No upcoming visit matches that phone and last name. Ask them to check both once. If it still doesn't match, hand off.");
     case "bad_time":
