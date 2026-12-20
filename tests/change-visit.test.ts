@@ -39,6 +39,14 @@ test('moves one visit and reports old and new time', async () => {
   assert.deepEqual(calls, ['move']);
 });
 
+test('a repeated move is a success even with another visit booked', async () => {
+  const { d, calls } = fake([visit(), visit({ id: 2, startAtLocal: '2026-12-28T15:00' })]);
+  const m = { ...move, currentDate: '2026-12-23' };
+  const r1 = await changeVisit(m, d), r2 = await changeVisit(m, d);
+  assert.ok(r1.outcome === 'moved' && r2.outcome === 'moved' && r2.visit.id === 1);
+  assert.deepEqual(calls, ['move']);
+});
+
 test('never moves when the slot is taken, unknown or in the past', async () => {
   for (const [free, want] of [[false, 'slot_taken'], [null, 'team']] as const) {
     const { d, calls } = fake([visit()], { isFree: async () => free });

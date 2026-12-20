@@ -148,14 +148,12 @@ export async function changeVisit(input: ChangeInput, d: Deps): Promise<Outcome>
   const to = input.action === "move" ? `${input.newDate ?? ""}T${input.newTime ?? ""}` : "";
   if (input.action === "move" && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(to) || Number.isNaN(Date.parse(`${to}:00Z`)) || to <= now)) return { outcome: "bad_time" };
 
-  // Mia may repeat a call: a visit already at the requested time is a success, not a second move.
-  if (input.action === "move" && all.length === 1 && minute(all[0].startAtLocal) === to) {
-    return { outcome: "moved", visit: all[0], from: to, to, priceChanged: false };
-  }
-
   const hits = all.filter((v) =>
     (!input.currentDate || v.startAtLocal.slice(0, 10) === input.currentDate) &&
     (!input.currentTime || v.startAtLocal.slice(11, 16) === input.currentTime));
+  // Mia may repeat a call: nothing left at the old time but a visit already at the new one means it's done.
+  const already = input.action === "move" ? all.find((v) => minute(v.startAtLocal) === to) : undefined;
+  if (already && (!hits.length || all.length === 1)) return { outcome: "moved", visit: already, from: to, to, priceChanged: false };
   // Never guess which visit: no date match, or several matches, goes back to the client.
   if (hits.length !== 1) return { outcome: "choose", visits: hits.length ? hits : all };
   const v = hits[0];
