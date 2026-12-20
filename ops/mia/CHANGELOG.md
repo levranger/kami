@@ -6,3 +6,5 @@
 - 2026-12-18: one sentence changed in the Team paragraph.
   Old: "LANGUAGES: all our providers speak English and Russian. If asked about Spanish, say our providers speak English and Russian and that you can help them here in Spanish."
   New: "LANGUAGES: all our providers speak English, Russian and Spanish, so if asked, say yes, the whole visit can be in their language."
+- 2026-12-19: new HEALTH, RESULTS AND DOWNTIME section; handoff is last resort; "Lack of information" scenario off; medical scenario is now symptoms only.
+- 2026-12-20: Mia moves and cancels visits herself through the action "Look up move or cancel appointment" (POST /api/mangomint/lookup with "action"). EXISTING CLIENTS section and handoff item 6 rewritten. Built-in scenario "Reschedule, cancel, late or sick" is off; "Ready to book" became "Booking help or running late". Rollback: turn that scenario back on and restore the prompt backup from 2026-12-20 (kept outside this repo).
