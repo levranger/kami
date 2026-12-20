@@ -3,6 +3,7 @@ import { parseMangomintEvent } from "@/lib/mangomint/parse";
 import { logEvent, upsertAppointment } from "@/lib/mangomint/store";
 import { classifyMangomintEvent } from "@/lib/mangomint/classify";
 import { onMangomintWebhook, sweepUnconfirmed } from "@/lib/mangomint/expressPending";
+import { wasCanceledByMia } from "@/lib/mangomint/changeVisit";
 import { waitUntil } from "@vercel/functions";
 import { checkMissedBookings } from "@/lib/missedBookings";
 
@@ -56,9 +57,16 @@ export async function POST(req: Request) {
 
   const parsed = parseMangomintEvent(payload);
   const event = classifyMangomintEvent(payload);
+  // Mia's own cancellations already create a follow-up task with the client's reason, so GHL
+  // gets a different event name and its "canceled" workflow doesn't add a second task.
+  const byMia =
+    (event.kind === "canceled" || event.kind === "late_canceled") && parsed.appointmentId
+      ? await wasCanceledByMia(parsed.appointmentId).catch(() => false)
+      : false;
+  const kamiEvent = byMia ? "canceled_by_mia" : event.kind;
   console.log("[mangomint-webhook] received", JSON.stringify({
     eventType: parsed.eventType,
-    kind: event.kind,
+    kind: kamiEvent,
     cancellationType: event.cancellationType,
     oldDateTime: event.oldDateTime,
     newDateTime: event.newDateTime,
@@ -75,7 +83,7 @@ export async function POST(req: Request) {
     // Express Bookings made by Mia: notice when the client completes one, remind Yeva when they don't.
     onMangomintWebhook(payload).then(() => sweepUnconfirmed()),
     // GHL gets the raw event plus our plain-language kind, so workflows can branch on "kamiEvent".
-    forwardToGHL(JSON.stringify({ ...(payload as object), kamiEvent: event.kind, kamiOldDateTime: event.oldDateTime, kamiNewDateTime: event.newDateTime })),
+    forwardToGHL(JSON.stringify({ ...(payload as object), kamiEvent, kamiOldDateTime: event.oldDateTime, kamiNewDateTime: event.newDateTime })),
   ]);
   if (results[0].status === "rejected") console.error("[mangomint-webhook] store failed", results[0].reason);
   else console.log("[mangomint-webhook] stored", parsed.appointmentId);

@@ -131,7 +131,8 @@ export async function checkConnection(phone: string, twoFactorCode?: string) {
   return { ok: true, foundClient: clientId !== null };
 }
 
-async function mm<T>(method: string, path: string, body?: unknown, retried = false): Promise<T> {
+/** One signed-in request to Mangomint's staff API. */
+export async function mm<T>(method: string, path: string, body?: unknown, retried = false): Promise<T> {
   const s = (await loadSession()) ?? (await signIn());
   const res = await fetch(`${BASE}${path}`, {
     method,

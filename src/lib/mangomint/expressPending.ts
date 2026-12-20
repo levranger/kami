@@ -306,7 +306,7 @@ function toHHMM(v: unknown): string | null {
 }
 
 /** true = slot is free, false = taken, null = couldn't tell (then we don't auto re-hold). */
-async function slotIsFree(serviceId: number, staffId: number, apptLocal: string): Promise<boolean | null> {
+export async function slotIsFree(serviceId: number, staffId: number, apptLocal: string): Promise<boolean | null> {
   const [date, time] = apptLocal.split("T");
   try {
     const res = await fetch("https://booking.mangomint.com/api/v1/booking/service-providers/availability", {
@@ -452,6 +452,13 @@ export async function sweepUnconfirmed(): Promise<number> {
     }
   }
   return acted;
+}
+
+/** A visit Mia booked was moved or canceled on request: keep tracking in step so no reminder or "hold expired" DM goes out. */
+export async function syncTracked(appointmentId: string, change: { movedTo?: string; canceled?: boolean }) {
+  await ensureSchema();
+  if (change.canceled) await sql`UPDATE express_pending SET status = 'canceled', status_at = now() WHERE appointment_id = ${appointmentId}`;
+  else if (change.movedTo) await sql`UPDATE express_pending SET appt_local = ${change.movedTo} WHERE appointment_id = ${appointmentId}`;
 }
 
 export async function listTracked(limit = 10) {
