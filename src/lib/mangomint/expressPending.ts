@@ -323,19 +323,27 @@ export async function slotIsFree(serviceId: number, staffId: number, apptLocal: 
     });
     if (!res.ok) return null;
     const data = (await res.json()) as Obj;
-    const day = obj(obj(obj(data.result)?.availabilityByDays)?.[date]);
-    if (!day) return null;
-    const slots = new Set<string>();
-    for (const v of Object.values(day)) if (Array.isArray(v)) for (const s of v) { const t = toHHMM(s); if (t) slots.add(t); }
-    if (slots.size === 0) {
-      console.log("[express-pending] no parsable slots", JSON.stringify({ date, keys: Object.keys(day), sample: JSON.stringify(day).slice(0, 300) }));
-      return Number(day.slotsAvailable ?? -1) === 0 ? false : null;
-    }
-    return slots.has(time.slice(0, 5));
+    return slotInDay(data, date, time);
   } catch (err) {
     console.error("[express-pending] availability failed", err);
     return null;
   }
+}
+
+/** Pure: reads one day of Mangomint's availability answer (the days sit at the top level; older answers had a "result" wrapper). */
+export function slotInDay(data: Obj, date: string, time: string): boolean | null {
+  const day = obj(obj(data.availabilityByDays ?? obj(data.result)?.availabilityByDays)?.[date]);
+  if (!day) {
+    console.error("[express-pending] availability answer has no such day", JSON.stringify({ date, keys: Object.keys(data) }));
+    return null;
+  }
+  const slots = new Set<string>();
+  for (const v of Object.values(day)) if (Array.isArray(v)) for (const s of v) { const t = toHHMM(s); if (t) slots.add(t); }
+  if (slots.size === 0) {
+    console.log("[express-pending] no parsable slots", JSON.stringify({ date, keys: Object.keys(day), sample: JSON.stringify(day).slice(0, 300) }));
+    return Number(day.slotsAvailable ?? -1) === 0 ? false : null;
+  }
+  return slots.has(time.slice(0, 5));
 }
 
 function miamiHour() {

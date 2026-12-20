@@ -72,7 +72,7 @@ export async function handleVisitChange(b: Record<string, unknown>) {
     await alertLev("booking-change-failed", `Mia couldn't ${action} a visit`, `Mangomint refused or didn't answer. Yeva got a task to do it by hand.\n\nError: ${String(err).slice(0, 400)}`);
     return toTeam("Mangomint returned an error");
   }
-  console.log("[booking-change]", JSON.stringify({ action, outcome: r.outcome }));
+  console.log("[booking-change]", JSON.stringify({ action, outcome: r.outcome, why: r.outcome === "team" ? r.why : undefined }));
 
   switch (r.outcome) {
     case "found":
