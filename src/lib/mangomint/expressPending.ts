@@ -10,14 +10,14 @@ import { getAppointmentState, resendFinalizeText } from "@/lib/mangomint/staffAp
 // - "Appointment created" arrives only once the client completes it  -> confirmed.
 // - Expiry after 24h sends NO webhook either, so we detect it from the deadline.
 //
-// Flow for an unconfirmed booking:
-// 1. ~4h after booking: one friendly DM reminder in the client's language.
-// 2. At the deadline: if the slot is still free, re-hold it ONCE (Mangomint
-//    re-sends its text and resets the deadline) and DM the client.
-// 3. If it expires again, or anything fails: a GHL task for Yeva.
-// No DMs between 9 PM and 8 AM Miami time; they wait for the next sweep.
-
-const REMIND_AFTER_HOURS = Number(process.env.EXPRESS_REMIND_AFTER_HOURS ?? 4);
+// Flow for an unconfirmed booking (Lev, Dec 20: no urgency, holds never expire before the visit):
+// - New holds are created with the deadline = the visit itself, so Mangomint never auto-cancels early.
+// - Older 24h holds are renewed quietly in the daytime before their deadline (Kami's text goes out again).
+// - Day after booking: one gentle DM to fill in Kami's short form (no deadline, no "expires").
+// - ~2 days before: a DM asking them to reply YES to confirm, with our address.
+// - Morning of the day before: if still unconfirmed, a call task for Yeva (she decides to keep or release).
+// No DMs or texts between 9 PM and 9 AM Miami time; they wait for the next run.
+const NUDGE_AFTER_HOURS = 20;
 const DEADLINE_HOURS = 24;
 const YEVA_USER_ID = process.env.MORNING_BRIEF_ASSIGNEE ?? "NHvoFD7uCvjGoEiAUrQI";
 const FINAL_KEY = /final|pending|complet|confirm|cardonfile|deadline/i;
@@ -60,6 +60,10 @@ function ensureSchema() {
       await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS rehold_count int NOT NULL DEFAULT 0`;
       await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS lastcall_at timestamptz`;
       await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS rebook_dm_at timestamptz`;
+      await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS nudged_at timestamptz`;
+      await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS confirm_dm_at timestamptz`;
+      await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS call_task_at timestamptz`;
+      await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS renewed_at timestamptz`;
       // Jenny Mendieta (appt 2972) was re-held by hand on Dec 13 at 10:00 AM ET and DMed; record that once.
       const fixed = await sql`
         UPDATE express_pending SET created_at = '2026-12-13T15:00:00Z', deadline_at = '2026-12-14T15:00:00Z',
@@ -219,6 +223,27 @@ function rebookText(lang: Lang, name: string, when: string, service?: string | n
   return `Hi ${name}! 🤍 Your hold for ${when} expired before it was confirmed. Want me to find you a new time${svc ? ` for your ${svc}` : ""}? Just reply and I'll send you the openings ✨`;
 }
 
+// Day after booking: gentle, no deadline.
+function nudgeText(lang: Lang, name: string, when: string) {
+  if (lang === "es") return `¡Hola ${name}! 🤍 Tu cita del ${when} está guardada para ti. Cuando tengas un minuto, llena el formulario corto que Kami te envió por mensaje de texto para tener tus datos ✨ Si no lo encuentras, escríbeme por aquí.`;
+  if (lang === "ru") return `Здравствуйте${name ? `, ${name}` : ""}! 🤍 Ваша запись на ${when} сохранена за вами. Когда будет минутка, заполните, пожалуйста, короткую форму из SMS от Kami, чтобы у нас были ваши данные ✨ Если не нашли сообщение, напишите мне здесь.`;
+  return `Hi ${name}! 🤍 Your appointment on ${when} is saved for you. Whenever you have a minute, fill in the short form Kami texted you so we have your details ✨ If you can't find it, just message me here.`;
+}
+
+// About 2 days before: ask for a YES, give the address. No deadline, no threat.
+function confirmAskText(lang: Lang, name: string, when: string) {
+  if (lang === "es") return `¡Hola ${name}! 🤍 Te esperamos el ${when}. ¿Me confirmas que vienes respondiendo SÍ? Estamos en 2999 NE 191st St, Suite 906 (piso 9), Aventura, frente a Aventura Mall, estacionamiento gratis abajo. Mapa: ${MAPS_LINK} ✨`;
+  if (lang === "ru") return `Здравствуйте${name ? `, ${name}` : ""}! 🤍 Ждём вас ${when}. Подтвердите, пожалуйста, что придёте, ответив ДА. Мы находимся по адресу 2999 NE 191st St, Suite 906 (9 этаж), Aventura, напротив Aventura Mall, бесплатная парковка внизу. Карта: ${MAPS_LINK} ✨`;
+  return `Hi ${name}! 🤍 Looking forward to seeing you on ${when}. Can you reply YES to confirm you're coming? We're at 2999 NE 191st St, Suite 906 (9th floor), Aventura, across from Aventura Mall, free parking downstairs. Map: ${MAPS_LINK} ✨`;
+}
+
+/** Did the client answer yes after our confirm request? */
+export function saidYes(msgs: { direction?: string; body?: string; dateAdded?: string }[], sinceIso: string | null): boolean {
+  const since = sinceIso ? Date.parse(sinceIso) : 0;
+  return msgs.some((m) => m.direction === "inbound" && (!m.dateAdded || Date.parse(m.dateAdded) >= since) &&
+    /^\s*(yes+|yep|yeah|confirm(ed)?|s[ií]|claro|confirmo|да|подтверждаю|👍|✅)(?=$|[\s,.!?¡)])|(i'?ll be there|see you|ahí estaré|буду)/i.test(m.body ?? ""));
+}
+
 // Full Google Maps link (never a shortened link; Meta treats those as a scam signal).
 const MAPS_LINK = "https://www.google.com/maps/search/?api=1&query=Kami+Aesthetics+2999+NE+191st+St+Suite+906+Aventura+FL+33180";
 
@@ -248,7 +273,7 @@ function channelFor(lastMessageType?: string): "IG" | "FB" | "SMS" | null {
 }
 
 /** DMs a contact in their language on the channel they last used. Returns false if it couldn't. */
-async function dmClient(r: Row, kind: "reminder" | "rehold" | "confirmed" | "lastcall" | "rebook"): Promise<boolean> {
+async function dmClient(r: Row, kind: "reminder" | "rehold" | "confirmed" | "lastcall" | "rebook" | "nudge" | "confirmAsk"): Promise<boolean> {
   if (!r.contact_id) return false;
   try {
     const conv = await findContactConversation(r.contact_id);
@@ -270,6 +295,8 @@ async function dmClient(r: Row, kind: "reminder" | "rehold" | "confirmed" | "las
       : kind === "confirmed" ? confirmedText(lang, (r.first_name || "").trim(), when)
       : kind === "lastcall" ? lastCallText(lang, name, when)
       : kind === "rebook" ? rebookText(lang, name, when, r.service)
+      : kind === "nudge" ? nudgeText(lang, name, when)
+      : kind === "confirmAsk" ? confirmAskText(lang, name, when)
       : reholdText(lang, name, when);
     // Instagram goes through the GHL workflow so it counts as a workflow message and Mia keeps
     // replying in this thread. Other channels still use the direct API.
@@ -369,34 +396,97 @@ export async function sweepUnconfirmed(): Promise<number> {
   if (!(h >= 8 && h < 21)) return 0;
   let acted = 0;
 
-  // 1. Reminder DM, once, ~4h after booking, while still pending and the appointment is ahead.
-  const remind = (await sql`
-    UPDATE express_pending SET reminded_at = now()
-    WHERE status = 'pending' AND reminded_at IS NULL
-      AND created_at < now() - make_interval(hours => ${REMIND_AFTER_HOURS})
-      AND coalesce(deadline_at, created_at + interval '24 hours') > now() + interval '1 hour'
-      AND appt_local > to_char(now() AT TIME ZONE 'America/New_York', 'YYYY-MM-DD"T"HH24:MI')
-    RETURNING appointment_id, contact_id, first_name, service, appt_local, service_id, staff_id, rehold_count
-  `) as Row[];
-  for (const r of remind) {
-    acted++;
-    const ok = await dmClient(r, "reminder");
-    if (!ok) await yevaTask(r, `Express Booking not confirmed: ${r.first_name}`, `${r.first_name} hasn't confirmed ${r.service} on ${r.appt_local.replace("T", " at ")} yet and I couldn't DM a reminder. Please nudge them, or resend the link from the appointment in Mangomint (Resend Text To Complete).`);
+  const day = h >= 9 && h < 21;
+
+  // 0. Old 24h holds: renew quietly (daytime) before the deadline so they never expire before the visit.
+  if (day) {
+    const renew = (await sql`
+      SELECT appointment_id, contact_id, first_name, service, appt_local, service_id, staff_id, rehold_count FROM express_pending
+      WHERE status = 'pending'
+        AND coalesce(deadline_at, created_at + interval '24 hours') < now() + interval '12 hours'
+        AND (renewed_at IS NULL OR renewed_at < now() - interval '20 hours')
+        AND appt_local > to_char((now() + interval '14 hours') AT TIME ZONE 'America/New_York', 'YYYY-MM-DD"T"HH24:MI')
+    `) as Row[];
+    for (const r of renew) {
+      const st = await getAppointmentState(r.appointment_id);
+      if (st?.finalizedAt) { await sql`UPDATE express_pending SET status = 'confirmed', status_at = now() WHERE appointment_id = ${r.appointment_id}`; continue; }
+      if (!st) continue;
+      const dl = st.finalizeDeadlineAt ? Date.parse(st.finalizeDeadlineAt) : 0;
+      if (!st.cancelledAt && dl > Date.now() + 12 * 3600e3) {
+        await sql`UPDATE express_pending SET deadline_at = ${st.finalizeDeadlineAt} WHERE appointment_id = ${r.appointment_id}`;
+        continue;
+      }
+      if (st.cancelledAt) continue; // handled by the expired step below
+      try {
+        await resendFinalizeText(r.appointment_id);
+        const st2 = await getAppointmentState(r.appointment_id);
+        await sql`UPDATE express_pending SET renewed_at = now(), rehold_count = rehold_count + 1,
+          deadline_at = ${st2?.finalizeDeadlineAt ?? null} WHERE appointment_id = ${r.appointment_id}`;
+        acted++;
+        console.log("[express-pending] renewed before deadline", r.appointment_id, st2?.finalizeDeadlineAt);
+      } catch (err) {
+        console.error("[express-pending] renew failed", r.appointment_id, err);
+      }
+    }
   }
 
-  // 1b. Last call DM ~4h before the deadline, while still inside Meta's 24h window.
-  if (miamiHour() >= 8 && miamiHour() < 21) {
-    const lastcall = (await sql`
-      UPDATE express_pending SET lastcall_at = now()
-      WHERE status = 'pending' AND lastcall_at IS NULL
-        AND coalesce(deadline_at, created_at + interval '24 hours') BETWEEN now() AND now() + interval '5 hours'
-        AND created_at < now() - interval '6 hours'
-        AND appt_local > to_char(now() AT TIME ZONE 'America/New_York', 'YYYY-MM-DD"T"HH24:MI')
+  // 1. Day after booking: one gentle DM to fill in Kami's form (only if the visit is 1.5+ days away).
+  if (day) {
+    const nudge = (await sql`
+      UPDATE express_pending SET nudged_at = now(), reminded_at = coalesce(reminded_at, now())
+      WHERE status = 'pending' AND nudged_at IS NULL AND reminded_at IS NULL
+        AND created_at < now() - make_interval(hours => ${NUDGE_AFTER_HOURS})
+        AND appt_local > to_char((now() + interval '36 hours') AT TIME ZONE 'America/New_York', 'YYYY-MM-DD"T"HH24:MI')
       RETURNING appointment_id, contact_id, first_name, service, appt_local, service_id, staff_id, rehold_count
     `) as Row[];
-    for (const r of lastcall) {
+    for (const r of nudge) {
       acted++;
-      await dmClient(r, "lastcall");
+      await dmClient(r, "nudge");
+    }
+  }
+
+  // 2. About 2 days before: ask for a YES (address included).
+  if (day) {
+    const ask = (await sql`
+      UPDATE express_pending SET confirm_dm_at = now()
+      WHERE status = 'pending' AND confirm_dm_at IS NULL
+        AND appt_local > to_char((now() + interval '18 hours') AT TIME ZONE 'America/New_York', 'YYYY-MM-DD"T"HH24:MI')
+        AND appt_local < to_char((now() + interval '54 hours') AT TIME ZONE 'America/New_York', 'YYYY-MM-DD"T"HH24:MI')
+        AND created_at < now() - interval '6 hours'
+      RETURNING appointment_id, contact_id, first_name, service, appt_local, service_id, staff_id, rehold_count
+    `) as Row[];
+    for (const r of ask) {
+      acted++;
+      await dmClient(r, "confirmAsk");
+    }
+  }
+
+  // 3. Morning of the day before: still unconfirmed -> call task for Yeva (she decides to keep or release).
+  if (h >= 8 && h < 13) {
+    const tomorrow = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(Date.now() + 24 * 3600e3));
+    const call = (await sql`
+      UPDATE express_pending SET call_task_at = now()
+      WHERE status = 'pending' AND call_task_at IS NULL AND left(appt_local, 10) = ${tomorrow}
+        AND created_at < now() - interval '12 hours'
+      RETURNING appointment_id, contact_id, first_name, service, appt_local, service_id, staff_id, rehold_count, confirm_dm_at
+    `) as (Row & { confirm_dm_at: string | null })[];
+    for (const r of call) {
+      acted++;
+      const st = await getAppointmentState(r.appointment_id).catch(() => null);
+      if (st?.finalizedAt) { await sql`UPDATE express_pending SET status = 'confirmed', status_at = now() WHERE appointment_id = ${r.appointment_id}`; continue; }
+      let yes = false;
+      try {
+        const conv = r.contact_id ? await findContactConversation(r.contact_id) : null;
+        if (conv) yes = saidYes(await getMessages(conv.id, 30), r.confirm_dm_at);
+      } catch { /* treat as no answer */ }
+      const when = r.appt_local.replace("T", " at ");
+      await yevaTask(
+        r,
+        yes ? `Confirmed by DM, no card yet: ${r.first_name} tomorrow` : `Call to confirm: ${r.first_name}, tomorrow ${r.appt_local.slice(11)}`,
+        yes
+          ? `${r.first_name} replied YES to come ${when} for ${r.service}, but hasn't filled in Kami's form (no card on file). No call needed unless you want the card; keep the appointment.`
+          : `${r.first_name} has ${r.service} ${when} and hasn't filled in Kami's form or replied to our confirm message. Please call or text to confirm. If you can't reach them by early afternoon, you decide whether to keep the slot or cancel it in Mangomint (cancel as Normal, no fee).`,
+      );
     }
   }
 

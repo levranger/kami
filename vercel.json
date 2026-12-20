@@ -11,6 +11,26 @@
     {
       "path": "/api/cron/health",
       "schedule": "20 12 * * *"
+    },
+    {
+      "path": "/api/cron/express?run=1",
+      "schedule": "35 13 * * *"
+    },
+    {
+      "path": "/api/cron/express?run=2",
+      "schedule": "35 15 * * *"
+    },
+    {
+      "path": "/api/cron/express?run=3",
+      "schedule": "35 18 * * *"
+    },
+    {
+      "path": "/api/cron/express?run=4",
+      "schedule": "35 21 * * *"
+    },
+    {
+      "path": "/api/cron/express?run=5",
+      "schedule": "35 0 * * *"
     }
   ]
 }

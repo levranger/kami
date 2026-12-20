@@ -19,7 +19,29 @@ const APP_HEADERS: Record<string, string> = {
   "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
 };
 const LOCATION_ID = 1;
-const EXPRESS_DEADLINE_MINS = 1440; // matches the 24h default in Mangomint settings
+// Holds never expire before the visit (Lev, Dec 20): the Express deadline is the appointment time
+// itself (Mangomint allows up to 30 days). Clients are reminded gently and Yeva calls the day before.
+const EXPRESS_MIN_MINS = 60;
+const EXPRESS_MAX_MINS = 30 * 24 * 60;
+
+/** Minutes from now until a Miami local time like "2026-12-24T10:00". */
+export function minutesUntilLocal(startLocal: string, now = new Date()): number {
+  const [d, t] = startLocal.split("T");
+  const [Y, M, D] = d.split("-").map(Number);
+  const [h, m] = (t ?? "00:00").split(":").map(Number);
+  // Find the UTC offset Miami has on that date (EST -5 / EDT -4).
+  const guess = Date.UTC(Y, M - 1, D, h, m);
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(guess));
+  const g = (k: string) => Number(parts.find((p) => p.type === k)?.value);
+  const asMiami = Date.UTC(g("year"), g("month") - 1, g("day"), g("hour") % 24, g("minute"));
+  const offset = asMiami - guess; // negative in Miami
+  return Math.round((guess - offset - now.getTime()) / 60000);
+}
+
+/** Express deadline = the visit time, clamped to what Mangomint accepts. */
+export function expressDeadlineMins(startLocal: string, now = new Date()): number {
+  return Math.min(EXPRESS_MAX_MINS, Math.max(EXPRESS_MIN_MINS, minutesUntilLocal(startLocal, now)));
+}
 
 type Session = { tokenId: string; cookie?: string; appInstanceId?: string };
 
@@ -301,7 +323,7 @@ export async function createExpressBooking(input: ExpressBookingInput) {
       ? {}
       : {
           requireFinalizationSettings: {
-            deadlineInMins: EXPRESS_DEADLINE_MINS,
+            deadlineInMins: expressDeadlineMins(input.startLocal),
             requireCardOnFile: true,
             requirePrepay: false,
             prepayDepositFlat: null,
@@ -331,6 +353,8 @@ export async function getAppointmentState(appointmentId: string | number): Promi
 
 /** The offer price written in Mia's notes ("Half syringe lip filler 0.5 mL $399" -> "399"). Null if none or ambiguous. */
 export function priceFromNotes(notes?: string | null): string | null {
+  // Per-unit / per-area / starting-at prices are not the appointment total (e.g. "Botox $11 per unit").
+  if (/per\s*(unit|area|session|syringe|zone)|\/\s*unit|por\s*unidad|за\s*единиц|\bunits?\b|unidades|from\s*\$|starting|desde|от\s*\$/i.test(String(notes ?? ""))) return null;
   const all = [...String(notes ?? "").matchAll(/\$\s?(\d{1,4}(?:\.\d{2})?)(?!\d)/g)].map((m) => m[1]);
   const uniq = [...new Set(all)];
   return uniq.length === 1 ? uniq[0] : null;
