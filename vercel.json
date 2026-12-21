@@ -31,6 +31,10 @@
     {
       "path": "/api/cron/express?run=5",
       "schedule": "35 0 * * *"
+    },
+    {
+      "path": "/api/cron/handoffs?mode=audit",
+      "schedule": "30 2 * * *"
     }
   ]
 }

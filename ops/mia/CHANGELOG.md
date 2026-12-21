@@ -43,3 +43,8 @@
 - Rule 7 old: "Collaboration or influencer requests: say thank you and that our manager Yeva handles collaborations, then hand off."
 - Rule 7 new: "Collaboration or influencer requests (creators, bloggers, UGC, PR): say thank you and send our creator application link https://kamiaesthetics.com/collab where they upload a few screenshots of their audience insights. Our team reviews every application and replies within a few days. Do not hand off, do not promise a collab or free treatment, and do not ask for their numbers in the chat."
 - Backup: Chrome localStorage on app.gohighlevel.com, key "mia-prompt-backup-2026-12-20-before-collab". Verified after reload, 12 tokens intact.
+
+## 2026-12-21: handoff log and daily audit
+- Every Mia handoff is saved in table mia_handoffs: the last 20 messages up to Mia's handoff line, when the team first replied, and later the AI verdict (category, reason, avoidable, fix).
+- Detection: GHL Human Handover only assigns the chat (no webhook), so capture scans recent IG/FB chats for Mia's fixed handoff wording (EN/RU/ES, see HANDOFF_RE in src/lib/handoffs.ts). Runs inside the 5 daily /api/cron/express runs; the first run backfills 7 days.
+- Daily audit: /api/cron/handoffs?mode=audit at 02:30 UTC (9:30 PM EST). AI reviews new handoffs, stores verdicts plus a report in mia_handoff_audits, emails Lev (levranger@gmail.com) with counts, team reply time, unanswered handoffs, proposed prompt/knowledge/tool changes and knowledge gaps. Phone numbers are masked before the AI sees them. Nothing is changed automatically.
