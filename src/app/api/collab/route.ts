@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { MAX_SHOTS, MAX_SHOT_BYTES, recentFromIp, saveAndSend, type CollabApp } from "@/lib/collab";
+import { MAX_SHOT_BYTES, SHOT_LABELS, recentFromIp, saveAndSend, type CollabApp, type ShotKey } from "@/lib/collab";
 import { alertLev } from "@/lib/alerts";
 
 export const runtime = "nodejs";
@@ -7,19 +7,6 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 const str = (f: FormData, k: string, max = 300) => String(f.get(k) ?? "").trim().slice(0, max);
-const int = (f: FormData, k: string) => {
-  const v = str(f, k, 40).replace(/[,\s]/g, "").toLowerCase();
-  if (!v) return null;
-  const m = v.match(/^(\d+(?:\.\d+)?)(k|m)?$/);
-  if (!m) return null;
-  const n = parseFloat(m[1]) * (m[2] === "k" ? 1e3 : m[2] === "m" ? 1e6 : 1);
-  return Number.isFinite(n) ? Math.round(n) : null;
-};
-const pct = (f: FormData, k: string) => {
-  const v = parseFloat(str(f, k, 10).replace("%", ""));
-  return Number.isFinite(v) && v >= 0 && v <= 100 ? Math.round(v * 10) / 10 : null;
-};
-
 export async function POST(req: Request) {
   let form: FormData;
   try {
@@ -35,45 +22,29 @@ export async function POST(req: Request) {
     email: str(form, "email", 200),
     phone: str(form, "phone", 40),
     instagram: str(form, "instagram", 120),
-    tiktok: str(form, "tiktok", 120),
-    youtube: str(form, "youtube", 200),
-    otherLink: str(form, "otherLink", 300),
-    igFollowers: int(form, "igFollowers"),
-    tiktokFollowers: int(form, "tiktokFollowers"),
-    youtubeSubs: int(form, "youtubeSubs"),
-    topCities: str(form, "topCities", 200),
-    miamiPct: pct(form, "miamiPct"),
-    womenPct: pct(form, "womenPct"),
-    ages: form.getAll("ages").map(String).slice(0, 6),
-    avgReelViews: int(form, "avgReelViews"),
-    avgStoryViews: int(form, "avgStoryViews"),
-    reach30d: int(form, "reach30d"),
-    engagementRate: pct(form, "engagementRate"),
-    treatment: str(form, "treatment", 120),
-    content: form.getAll("content").map(String).slice(0, 8),
-    pastCollabs: str(form, "pastCollabs", 500),
     notes: str(form, "notes", 1500),
   };
 
-  const missing = [
+  const missing: string[] = [
     !app.name && "your name",
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(app.email) && "a valid email",
     app.phone.replace(/\D/g, "").length < 10 && "a phone number",
     !app.instagram && "your Instagram",
-  ].filter(Boolean);
+  ].filter((x): x is string => !!x);
 
-  const files = form.getAll("shots").filter((v): v is File => typeof v === "object" && v !== null && "arrayBuffer" in v);
-  if (!files.length) missing.push("at least one screenshot");
-  if (missing.length) return NextResponse.json({ ok: false, error: `Please add ${missing.join(", ")}.` }, { status: 400 });
-  if (files.length > MAX_SHOTS) return NextResponse.json({ ok: false, error: `Up to ${MAX_SHOTS} screenshots, please.` }, { status: 400 });
-
-  const shots: { filename: string; content: Buffer }[] = [];
-  for (const [i, f] of files.entries()) {
-    if (!/^image\//.test(f.type) || f.size > MAX_SHOT_BYTES) {
-      return NextResponse.json({ ok: false, error: "One of the screenshots couldn't be read. Please try a different image." }, { status: 400 });
+  const shots: { key: ShotKey; content: Buffer }[] = [];
+  for (const key of Object.keys(SHOT_LABELS) as ShotKey[]) {
+    const f = form.get(`shot_${key}`);
+    if (!f || typeof f === "string") {
+      missing.push(`your ${SHOT_LABELS[key].toLowerCase()} screenshot`);
+      continue;
     }
-    shots.push({ filename: `screenshot-${i + 1}.jpg`, content: Buffer.from(await f.arrayBuffer()) });
+    if (!/^image\//.test(f.type) || f.size > MAX_SHOT_BYTES) {
+      return NextResponse.json({ ok: false, error: `Your ${SHOT_LABELS[key].toLowerCase()} screenshot couldn't be read. Please try a different image.` }, { status: 400 });
+    }
+    shots.push({ key, content: Buffer.from(await f.arrayBuffer()) });
   }
+  if (missing.length) return NextResponse.json({ ok: false, error: `Please add ${missing.join(", ")}.` }, { status: 400 });
 
   const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "unknown";
   try {

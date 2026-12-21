@@ -27,3 +27,8 @@
 - New page kamiaesthetics.com/collab (noindex, share the link with creators). Fields: contact, platforms and followers, audience (top cities, % Miami area, gender split, ages), engagement (last 30 days), 1 to 8 screenshots (required), treatment, content, notes.
 - Screenshots are shrunk in the browser and attached to the email. Each application is saved in the collab_applications table and emailed to levranger@gmail.com and yevapolshkova@gmail.com (override with COLLAB_EMAIL_TO), reply-to the creator, with a "quick read" of the numbers.
 - Spam guard: hidden honeypot field, max 5 applications per IP per hour. If the email fails, the application is still saved and Lev gets an alert.
+
+## 2026-12-20 (late): collab form simplified to screenshots only
+- Per Lev: no typed numbers. Form is now name, Instagram, email, phone, 4 required screenshots (Reach, Top cities, Age range, Gender), optional notes.
+- Each slot shows an original example "insights" screen (drawn in code, sample numbers, no real account) plus where to find it in Instagram.
+- Email attaches reach.jpg, cities.jpg, age.jpg, gender.jpg and lists what to check.

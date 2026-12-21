@@ -19,13 +19,13 @@ export default function CollabPage() {
             <p className="font-inter text-xs tracking-[0.25em] uppercase text-gold mb-4">Creator collaborations</p>
             <h1 className="font-playfair text-4xl md:text-5xl font-bold text-[#1A1A1A] mb-5">Collab with Kami</h1>
             <p className="font-inter text-base text-warm-gray leading-relaxed">
-              We partner with creators whose audience lives in South Florida. Tell us about your audience and
-              share a few screenshots from your insights. We review every application and reply within a few days.
+              We partner with creators whose audience lives in South Florida. Share 4 quick screenshots from
+              your Instagram insights. We review every application and reply within a few days.
             </p>
           </div>
         </section>
         <section className="py-12 md:py-16">
-          <div className="container mx-auto px-4 md:px-8 max-w-2xl">
+          <div className="container mx-auto px-4 md:px-8 max-w-5xl">
             <CollabForm />
           </div>
         </section>
