@@ -38,3 +38,8 @@
 - Now: phone first, then last name (a typo or two allowed), else the GHL contact's first name. Phone with no name match: Mia must ask for the visit date (outcome "verify") and nothing is revealed until it matches.
 - When matched by first name or date, Yeva gets a task to fix the name in Mangomint.
 - Tests: tests/change-visit.test.ts (11 pass). No prompt change; the reply message tells Mia what to do on "verify".
+
+## 2026-12-20 (night): collab requests get the form link (prompt)
+- Rule 7 old: "Collaboration or influencer requests: say thank you and that our manager Yeva handles collaborations, then hand off."
+- Rule 7 new: "Collaboration or influencer requests (creators, bloggers, UGC, PR): say thank you and send our creator application link https://kamiaesthetics.com/collab where they upload a few screenshots of their audience insights. Our team reviews every application and replies within a few days. Do not hand off, do not promise a collab or free treatment, and do not ask for their numbers in the chat."
+- Backup: Chrome localStorage on app.gohighlevel.com, key "mia-prompt-backup-2026-12-20-before-collab". Verified after reload, 12 tokens intact.
