@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { changeVisit, liveDeps, type ChangeInput, type Outcome, type Visit } from "./changeVisit";
 import { syncTracked } from "./expressPending";
-import { createTask } from "@/lib/ghl/client";
+import { createTask, getContact } from "@/lib/ghl/client";
 import { alertLev } from "@/lib/alerts";
 
 // Answers Mia (GHL) when she looks up, moves or cancels a client's own visit.
-// The client must give the phone AND last name on the booking.
+// The client gives the phone and last name. If Mangomint has another last name (often their
+// Instagram handle), the GHL contact's first name is accepted instead and Yeva is asked to fix it.
+// Phone with no name match: only the exact visit date unlocks it.
 // { contactId, action: "lookup" | "move" | "cancel", phone, lastName (or last_name),
 //   currentDate, currentTime, newDate, newTime, reason }
 // If it can't be done, Yeva gets a task with everything needed to finish it.
@@ -42,6 +44,10 @@ export async function handleVisitChange(b: Record<string, unknown>) {
     newDate: s(b.newDate) || undefined, newTime: s(b.newTime) || undefined,
   };
   const contactId = s(b.contactId);
+  input.firstName = s(b.firstName ?? b.first_name) || undefined;
+  if (!input.firstName && contactId) {
+    input.firstName = (await getContact(contactId).catch(() => null))?.firstName?.trim() || undefined;
+  }
   const reason = s(b.reason).slice(0, 300) || "not given";
   if (input.phone.replace(/\D/g, "").length < 10 || !input.lastName) {
     return reply("need_details", false, "Ask for the phone number and last name on the booking, then try again.");
@@ -74,13 +80,25 @@ export async function handleVisitChange(b: Record<string, unknown>) {
     await alertLev("booking-change-failed", `Mia couldn't ${action} a visit`, `Mangomint refused or didn't answer. Yeva got a task to do it by hand.\n\nError: ${String(err).slice(0, 400)}`);
     return toTeam("Mangomint returned an error");
   }
-  console.log("[booking-change]", JSON.stringify({ action, outcome: r.outcome, why: r.outcome === "team" ? r.why : undefined }));
+  console.log("[booking-change]", JSON.stringify({ action, outcome: r.outcome, matchedBy: r.matchedBy, why: r.outcome === "team" ? r.why : undefined }));
+
+  if (r.onFile && r.outcome !== "verify" && r.outcome !== "not_found") {
+    await task(
+      `Fix name in Mangomint: ${r.onFile}`,
+      `Mangomint has this client as "${r.onFile}", but they gave the last name "${input.lastName}" (phone ${input.phone}). Mia matched them by ${r.matchedBy === "first" ? "phone and first name" : "phone and visit date"}. Please update the name in Mangomint so lookups work next time.`,
+      24,
+    );
+  }
 
   switch (r.outcome) {
     case "found":
       return reply("found", true, `Upcoming: ${r.visits.map(describe).join("; ")}.`, r.visits[0], r.visits);
     case "choose":
       return reply("choose", false, `Nothing was changed. Ask which visit they mean: ${r.visits.map(describe).join("; ")}.`, undefined, r.visits);
+    case "verify":
+      return reply("verify", false, input.currentDate
+        ? "Nothing was changed. The name and date don't match the booking for this phone. Ask them to check the date once. If it still doesn't match, hand off."
+        : "Nothing was changed. There is a booking under this phone, but under a different name. Do not share any details. Ask the client the date of their appointment, then call again with currentDate.");
     case "not_found":
       return reply("not_found", false, "Nothing was changed. No upcoming visit matches that phone and last name. Ask them to check both once. If it still doesn't match, hand off.");
     case "bad_time":

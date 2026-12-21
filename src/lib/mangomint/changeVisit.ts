@@ -45,8 +45,11 @@ export type Visit = {
 };
 
 /** Everything that touches the outside world, so tests can replace it. */
+/** A Mangomint client whose phone matches the one the client gave. */
+export type Candidate = { id: number; firstName: string; lastName: string };
+
 export type Deps = {
-  clientIds(phone: string, lastName: string): Promise<number[]>;
+  clientIds(phone: string): Promise<Candidate[]>;
   upcoming(clientId: number): Promise<Visit[]>;
   getVisit(id: number): Promise<Visit>;
   saveMove(id: number, body: unknown): Promise<unknown>;
@@ -56,16 +59,43 @@ export type Deps = {
   now(): string; // Miami local, "2026-12-19T23:50"
 };
 
-export type Outcome =
+/** How the client was recognized: last name, first name (last name differs in Mangomint), or phone plus the visit date. */
+export type MatchedBy = "last" | "first" | "date";
+
+export type Outcome = (
   | { outcome: "found" | "choose"; visits: Visit[] }
-  | { outcome: "not_found" | "bad_time" | "slot_taken" }
+  | { outcome: "not_found" | "bad_time" | "slot_taken" | "verify" }
   | { outcome: "moved"; visit: Visit; from: string; to: string; priceChanged: boolean }
   | { outcome: "canceled"; visit: Visit }
-  | { outcome: "team"; why: string; visit?: Visit };
+  | { outcome: "team"; why: string; visit?: Visit }
+) & { matchedBy?: MatchedBy; onFile?: string };
 
 const digits = (p: string) => p.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
 const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}]/gu, "");
 const minute = (local: string) => local.slice(0, 16);
+
+function editDistance(a: string, b: string): number {
+  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0];
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = tmp;
+    }
+  }
+  return row[b.length];
+}
+
+/** Same name allowing a typo or two (Villamizar / Villamisar), accents and case ignored. */
+export function sameName(a: string, b: string): boolean {
+  const x = norm(a), y = norm(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const n = Math.min(x.length, y.length);
+  return n >= 4 && editDistance(x, y) <= (n <= 6 ? 1 : 2);
+}
 
 /** Pure: shifts a local date-time by minutes, with no time zone involved. */
 export function shiftLocal(local: string, mins: number): string {
@@ -129,6 +159,7 @@ export type ChangeInput = {
   action: "lookup" | "move" | "cancel";
   phone: string;
   lastName: string;
+  firstName?: string; // from the GHL contact; used when Mangomint has a different last name (often an Instagram handle)
   currentDate?: string; // YYYY-MM-DD, to pick one of several visits
   currentTime?: string; // HH:MM
   newDate?: string;
@@ -136,13 +167,30 @@ export type ChangeInput = {
 };
 
 export async function changeVisit(input: ChangeInput, d: Deps): Promise<Outcome> {
-  const ids = await d.clientIds(input.phone, input.lastName);
-  if (!ids.length) return { outcome: "not_found" };
+  const cands = await d.clientIds(input.phone);
+  if (!cands.length) return { outcome: "not_found" };
+  const byLast = cands.filter((c) => sameName(c.lastName, input.lastName));
+  const byFirst = byLast.length ? [] : cands.filter((c) => sameName(c.firstName, input.firstName ?? ""));
+  const by: MatchedBy = byLast.length ? "last" : byFirst.length ? "first" : "date";
+  // Phone matches but no name does: only the exact visit date proves it's them, and nothing is revealed before that.
+  if (by === "date" && !input.currentDate) return { outcome: "verify" };
+  const picked = by === "last" ? byLast : by === "first" ? byFirst : cands;
+  const r = await runChange(input, d, picked.map((c) => c.id), by === "date");
+  const onFile = by === "last" ? undefined : picked.map((c) => `${c.firstName} ${c.lastName}`.trim()).join(" / ");
+  return { ...r, matchedBy: by, onFile };
+}
+
+async function runChange(input: ChangeInput, d: Deps, ids: number[], strict: boolean): Promise<Outcome> {
   const now = d.now();
   const all = (await Promise.all(ids.map((id) => d.upcoming(id)))).flat()
     .filter((v) => !v.cancelledAt && minute(v.startAtLocal) > now)
     .sort((a, b) => a.startAtLocal.localeCompare(b.startAtLocal));
-  if (!all.length) return { outcome: "not_found" };
+  if (!all.length) return { outcome: strict ? "verify" : "not_found" };
+  if (strict) {
+    const onDay = all.filter((v) => v.startAtLocal.slice(0, 10) === input.currentDate);
+    if (!onDay.length) return { outcome: "verify" };
+    if (input.action === "lookup") return { outcome: "found", visits: onDay };
+  }
   if (input.action === "lookup") return { outcome: "found", visits: all };
 
   const to = input.action === "move" ? `${input.newDate ?? ""}T${input.newTime ?? ""}` : "";
@@ -222,16 +270,15 @@ async function getVisit(id: number): Promise<Visit> {
 }
 
 export const liveDeps: Deps = {
-  async clientIds(phone, lastName) {
+  async clientIds(phone) {
     const d = digits(phone);
-    const ln = norm(lastName);
-    if (d.length < 10 || !ln) return [];
+    if (d.length < 10) return [];
     const data = await mm<Record<string, unknown>>("POST", "/api/v1/appointments/client-search", {
       text: d, includePackages: false, includeMemberships: true, includeClientServiceSettings: true,
     });
-    return ((data.clients ?? data.results ?? data.items ?? []) as { id: number; phone?: string; mobilePhone?: string; lastName?: string }[])
-      .filter((c) => digits(String(c.phone ?? c.mobilePhone ?? "")) === d && norm(c.lastName ?? "") === ln)
-      .map((c) => c.id);
+    return ((data.clients ?? data.results ?? data.items ?? []) as { id: number; phone?: string; mobilePhone?: string; firstName?: string; lastName?: string }[])
+      .filter((c) => digits(String(c.phone ?? c.mobilePhone ?? "")) === d)
+      .map((c) => ({ id: c.id, firstName: c.firstName ?? "", lastName: c.lastName ?? "" }));
   },
   async upcoming(clientId) {
     const tl = await mm<{ appointmentsById?: Record<string, { cancelledAt?: string | null; startAtLocal?: string }> }>("GET", `/api/v1/clients/${clientId}/timeline`);

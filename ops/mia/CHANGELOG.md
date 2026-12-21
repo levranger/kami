@@ -32,3 +32,9 @@
 - Per Lev: no typed numbers. Form is now name, Instagram, email, phone, 4 required screenshots (Reach, Top cities, Age range, Gender), optional notes.
 - Each slot shows an original example "insights" screen (drawn in code, sample numbers, no real account) plus where to find it in Instagram.
 - Email attaches reach.jpg, cities.jpg, age.jpg, gender.jpg and lists what to check.
+
+## 2026-12-20 (night): lookup finds clients whose Mangomint last name differs
+- Why: Salta gave "Galiulina", Mangomint has "Salta Galify" (her Instagram handle). Exact last-name match failed, Mia said she couldn't find her.
+- Now: phone first, then last name (a typo or two allowed), else the GHL contact's first name. Phone with no name match: Mia must ask for the visit date (outcome "verify") and nothing is revealed until it matches.
+- When matched by first name or date, Yeva gets a task to fix the name in Mangomint.
+- Tests: tests/change-visit.test.ts (11 pass). No prompt change; the reply message tells Mia what to do on "verify".

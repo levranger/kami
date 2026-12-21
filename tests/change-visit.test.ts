@@ -8,7 +8,7 @@ const visit = (o: Partial<Visit> = {}): Visit => ({ id: 1, startAtLocal: '2026-1
 function fake(visits: Visit[], o: Partial<Deps> = {}) {
   const calls: string[] = [];
   const d: Deps = {
-    clientIds: async () => [5],
+    clientIds: async () => [{ id: 5, firstName: 'Ana', lastName: 'Diaz' }],
     upcoming: async () => visits,
     getVisit: async (id) => visits.find((v) => v.id === id)!,
     saveMove: async (id, body) => { calls.push('move'); const v = visits.find((x) => x.id === id)!; const b = body as ReturnType<typeof moveBody>; v.startAtLocal = b.parts[0].startAtLocal; },
@@ -99,4 +99,29 @@ test('flags a price that changed in the move', async () => {
   const { d } = fake([v], { getVisit: async () => visit({ startAtLocal: '2026-12-24T11:30', appointmentParts: [part('2026-12-24T11:30', { price: '199.00' })] }) });
   const r = await changeVisit(move, d);
   assert.ok(r.outcome === 'moved' && r.priceChanged);
+});
+
+test('finds the client when Mangomint has another last name (Instagram handle)', async () => {
+  const salta = { clientIds: async () => [{ id: 5, firstName: 'Salta', lastName: 'Galify' }] };
+  const base = { phone: '+1(305)5258897', lastName: 'Galiulina', action: 'lookup' as const };
+  const r = await changeVisit({ ...base, firstName: 'Salta' }, fake([visit()], salta).d);
+  assert.equal(r.outcome, 'found');
+  assert.equal(r.matchedBy, 'first');
+  assert.equal(r.onFile, 'Salta Galify');
+  // No name match at all: ask for the date, reveal nothing.
+  assert.equal((await changeVisit({ ...base, firstName: 'Maria' }, fake([visit()], salta).d)).outcome, 'verify');
+  assert.equal((await changeVisit(base, fake([visit()], salta).d)).outcome, 'verify');
+  // The right date unlocks it, a wrong one does not.
+  const ok = await changeVisit({ ...base, currentDate: '2026-12-23' }, fake([visit()], salta).d);
+  assert.ok(ok.outcome === 'found' && ok.matchedBy === 'date');
+  assert.equal((await changeVisit({ ...base, currentDate: '2026-12-24' }, fake([visit()], salta).d)).outcome, 'verify');
+});
+
+test('last names allow a small typo but not a different name', async () => {
+  const { sameName } = await import('../src/lib/mangomint/changeVisit');
+  assert.ok(sameName('Villamizar', 'villamisar'));
+  assert.ok(sameName('Díaz', 'diaz'));
+  assert.ok(!sameName('Galify', 'Galiulina'));
+  assert.ok(!sameName('Li', 'Lu'));
+  assert.equal((await changeVisit({ ...who, lastName: 'Dias', action: 'lookup' }, fake([visit()]).d)).matchedBy, 'last');
 });
