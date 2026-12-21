@@ -15,3 +15,10 @@
   3. GHL action "Book with Express Booking", What to say after. Old: "If confirmed is true: say they are all set for that day and time and our address is on its way. If only created is true: say you are holding it, Kami will text them, tap the link to lock it in; never all set, booked or cards. Otherwise: you could not lock it in, a team member will text shortly."
      New: "If confirmed is true: they are all set, address on its way. If only created is true: their spot is saved, Kami will text a short form to fill in whenever they have a minute; no deadline, no urgency, never all set, booked or cards. Otherwise: a team member will text shortly."
   Server (commit 98c4b4f): Express deadline = visit time; old holds renewed quietly; day-after nudge; 2-day YES ask with address; day-before call task for Yeva; cron 5x/day.
+
+## 2026-12-20 (evening): tracking for the no-expiry experiment
+- Plan, baseline and decision rules: ops/mia/EXPERIMENT-no-expiry.md. Checkpoint Dec 29, audit Jan 11, 2027. No other booking-flow changes until then.
+- New read-only endpoint /api/express/stats?since=YYYY-MM-DD (same Bearer keys as the crons).
+- New column express_pending.call_kind records the day-before outcome (call = no answer, dm_yes = replied YES).
+- Morning brief now lists holds visiting in the next 48h that are still unconfirmed.
+- No prompt changes.

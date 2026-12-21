@@ -64,6 +64,7 @@ function ensureSchema() {
       await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS confirm_dm_at timestamptz`;
       await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS call_task_at timestamptz`;
       await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS renewed_at timestamptz`;
+      await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS call_kind text`;
       // Jenny Mendieta (appt 2972) was re-held by hand on Dec 13 at 10:00 AM ET and DMed; record that once.
       const fixed = await sql`
         UPDATE express_pending SET created_at = '2026-12-13T15:00:00Z', deadline_at = '2026-12-14T15:00:00Z',
@@ -479,6 +480,7 @@ export async function sweepUnconfirmed(): Promise<number> {
         const conv = r.contact_id ? await findContactConversation(r.contact_id) : null;
         if (conv) yes = saidYes(await getMessages(conv.id, 30), r.confirm_dm_at);
       } catch { /* treat as no answer */ }
+      await sql`UPDATE express_pending SET call_kind = ${yes ? "dm_yes" : "call"} WHERE appointment_id = ${r.appointment_id}`;
       const when = r.appt_local.replace("T", " at ");
       await yevaTask(
         r,
@@ -599,5 +601,58 @@ export async function expressStats(days = 1) {
     canceled: by("canceled"),
     reheld: rows.reduce((a, r) => a + r.reheld, 0),
     rebookDm: rows.reduce((a, r) => a + r.rebook_dm, 0),
+  };
+}
+
+const nyNowLocal = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date()).replace(" ", "T");
+
+/** Holds whose visit is within the next `hours` and that are still not confirmed (capacity risk). */
+export async function upcomingUnconfirmed(hours = 48) {
+  await ensureSchema();
+  const now = nyNowLocal();
+  const until = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(Date.now() + hours * 3600e3)).replace(" ", "T");
+  return (await sql`
+    SELECT appointment_id, first_name, service, appt_local, staff_id, confirm_dm_at, call_kind
+    FROM express_pending WHERE status = 'pending' AND appt_local > ${now} AND appt_local <= ${until}
+    ORDER BY appt_local
+  `) as { appointment_id: string; first_name: string; service: string; appt_local: string; staff_id: number | null; confirm_dm_at: string | null; call_kind: string | null }[];
+}
+
+/** Per-hold rows and totals for the no-expiry experiment audit (holds created on or after `since`, YYYY-MM-DD). */
+export async function expressAudit(since: string) {
+  await ensureSchema();
+  const rows = (await sql`
+    SELECT appointment_id, first_name, service, staff_id, appt_local, created_at, status, status_at, rehold_count,
+      nudged_at, confirm_dm_at, call_task_at, call_kind, renewed_at, signals->>'created' AS created_kind
+    FROM express_pending WHERE created_at >= ${since}::date ORDER BY created_at
+  `) as Record<string, unknown>[];
+  const toMs = (local: string) => new Date(local + ":00-05:00").getTime();
+  const out = rows
+    .filter((r) => r.created_kind !== "direct-confirmed (card on file)")
+    .map((r) => {
+      const created = new Date(String(r.created_at)).getTime();
+      const visit = toMs(String(r.appt_local));
+      const confirmedAt = r.status === "confirmed" && r.status_at ? new Date(String(r.status_at)).getTime() : null;
+      return {
+        id: r.appointment_id, name: r.first_name, service: r.service, staffId: r.staff_id, visit: r.appt_local, status: r.status,
+        leadDays: +((visit - created) / 864e5).toFixed(1),
+        hoursToConfirm: confirmedAt ? +((confirmedAt - created) / 36e5).toFixed(1) : null,
+        unconfirmedAt48h: visit - created > 48 * 3600e3 && (!confirmedAt || confirmedAt > visit - 48 * 3600e3),
+        nudged: !!r.nudged_at, askedYes: !!r.confirm_dm_at, callTask: r.call_kind ?? (r.call_task_at ? "yes" : null), renewed: !!r.renewed_at,
+      };
+    });
+  const n = out.length, conf = out.filter((r) => r.status === "confirmed");
+  const pct = (a: number, b: number) => (b ? Math.round((100 * a) / b) : null);
+  const near = out.filter((r) => r.leadDays < 3), far = out.filter((r) => r.leadDays >= 3);
+  return {
+    since, holds: n,
+    confirmed: conf.length, confirmedPct: pct(conf.length, n),
+    within1hPct: pct(conf.filter((r) => (r.hoursToConfirm ?? 99) <= 1).length, n),
+    nearConfirmedPct: pct(near.filter((r) => r.status === "confirmed").length, near.length), nearN: near.length,
+    farConfirmedPct: pct(far.filter((r) => r.status === "confirmed").length, far.length), farN: far.length,
+    canceled: out.filter((r) => r.status === "canceled").length,
+    unconfirmedAt48h: out.filter((r) => r.unconfirmedAt48h).length,
+    callTasks: out.filter((r) => r.callTask === "call").length, dmYes: out.filter((r) => r.callTask === "dm_yes").length,
+    rows: out,
   };
 }
