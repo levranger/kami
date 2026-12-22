@@ -12,7 +12,7 @@ function fake(visits: Visit[], o: Partial<Deps> = {}) {
     upcoming: async () => visits,
     getVisit: async (id) => visits.find((v) => v.id === id)!,
     saveMove: async (id, body) => { calls.push('move'); const v = visits.find((x) => x.id === id)!; const b = body as ReturnType<typeof moveBody>; v.startAtLocal = b.parts[0].startAtLocal; },
-    cancel: async () => { calls.push('cancel'); },
+    cancel: async (_id, late) => { calls.push(late ? 'cancel-late' : 'cancel'); },
     isFree: async () => true,
     markCanceling: async (_id, on) => { calls.push(on ? 'mark' : 'unmark'); },
     now: () => '2026-12-20T09:00',
@@ -124,4 +124,18 @@ test('last names allow a small typo but not a different name', async () => {
   assert.ok(!sameName('Galify', 'Galiulina'));
   assert.ok(!sameName('Li', 'Lu'));
   assert.equal((await changeVisit({ ...who, lastName: 'Dias', action: 'lookup' }, fake([visit()]).d)).matchedBy, 'last');
+});
+
+test('cancel inside 24 hours is a late cancellation', async () => {
+  const { d, calls } = fake([visit({ startAtLocal: '2026-12-23T10:00' })], { now: () => '2026-12-22T15:00' });
+  const r = await changeVisit({ ...who, action: 'cancel' }, d);
+  assert.ok(r.outcome === 'canceled' && r.late);
+  assert.ok(calls.includes('cancel-late') && !calls.includes('cancel'));
+});
+
+test('cancel more than 24 hours ahead is a normal cancellation', async () => {
+  const { d, calls } = fake([visit({ startAtLocal: '2026-12-25T10:00' })], { now: () => '2026-12-22T15:00' });
+  const r = await changeVisit({ ...who, action: 'cancel' }, d);
+  assert.ok(r.outcome === 'canceled' && !r.late);
+  assert.ok(calls.includes('cancel') && !calls.includes('cancel-late'));
 });

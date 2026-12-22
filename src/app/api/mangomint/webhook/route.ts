@@ -6,6 +6,7 @@ import { onMangomintWebhook, sweepUnconfirmed } from "@/lib/mangomint/expressPen
 import { wasCanceledByMia } from "@/lib/mangomint/changeVisit";
 import { waitUntil } from "@vercel/functions";
 import { checkMissedBookings } from "@/lib/missedBookings";
+import { onSlotEvent } from "@/lib/mangomint/slotEvents";
 
 // Receives Mangomint webhooks (appointment created/updated/deleted, sale
 // completed), stores them, and forwards the raw event to GoHighLevel.
@@ -92,6 +93,8 @@ export async function POST(req: Request) {
   // Safety net for DMs where a client picked a time and sent a phone but no booking exists.
   // Runs after the response (at most hourly) so Mangomint never waits on it.
   waitUntil(checkMissedBookings().catch((err) => console.error("[missed-bookings] failed", err)));
+  // Late cancellation -> Yeva gets the open slot to refill; no-show -> fee task for Yeva.
+  waitUntil(onSlotEvent(event.kind, parsed));
 
   // Always 200 so Mangomint doesn't retry endlessly; errors are in the logs.
   return NextResponse.json({ ok: true });

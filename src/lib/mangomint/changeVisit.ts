@@ -53,7 +53,7 @@ export type Deps = {
   upcoming(clientId: number): Promise<Visit[]>;
   getVisit(id: number): Promise<Visit>;
   saveMove(id: number, body: unknown): Promise<unknown>;
-  cancel(id: number): Promise<unknown>;
+  cancel(id: number, late: boolean): Promise<unknown>;
   isFree(serviceId: number, staffId: number, local: string): Promise<boolean | null>;
   markCanceling(id: number, on: boolean): Promise<void>;
   now(): string; // Miami local, "2026-12-19T23:50"
@@ -66,7 +66,7 @@ export type Outcome = (
   | { outcome: "found" | "choose"; visits: Visit[] }
   | { outcome: "not_found" | "bad_time" | "slot_taken" | "verify" }
   | { outcome: "moved"; visit: Visit; from: string; to: string; priceChanged: boolean }
-  | { outcome: "canceled"; visit: Visit }
+  | { outcome: "canceled"; visit: Visit; late: boolean }
   | { outcome: "team"; why: string; visit?: Visit }
 ) & { matchedBy?: MatchedBy; onFile?: string };
 
@@ -210,9 +210,11 @@ async function runChange(input: ChangeInput, d: Deps, ids: number[], strict: boo
   if (why) return { outcome: "team", why, visit: v };
 
   if (input.action === "cancel") {
+    // Inside 24 hours it is a Late Cancellation in Mangomint (Lev, Dec 22: the fee is charged).
+    const late = minsBetween(now, v.startAtLocal) < 24 * 60;
     await d.markCanceling(v.id, true);
     try {
-      await d.cancel(v.id);
+      await d.cancel(v.id, late);
     } catch (err) {
       // The request may have gone through before the error: look before saying it failed.
       const after = await d.getVisit(v.id).catch(() => null);
@@ -221,7 +223,7 @@ async function runChange(input: ChangeInput, d: Deps, ids: number[], strict: boo
         throw err;
       }
     }
-    return { outcome: "canceled", visit: v };
+    return { outcome: "canceled", visit: v, late };
   }
 
   const from = minute(v.startAtLocal);
@@ -292,7 +294,7 @@ export const liveDeps: Deps = {
   },
   getVisit,
   saveMove: (id, body) => mm("POST", `/api/v1/appointments/${id}`, body),
-  cancel: (id) => mm("DELETE", `/api/v1/appointments/${id}`, { appClientSupportsRepeatAppointments: true, cancellationType: "NormalCancellation" }),
+  cancel: (id, late) => mm("DELETE", `/api/v1/appointments/${id}`, { appClientSupportsRepeatAppointments: true, cancellationType: late ? "LateCancellation" : "NormalCancellation" }),
   isFree: slotIsFree,
   async markCanceling(id, on) {
     await ensureSchema();

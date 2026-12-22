@@ -64,3 +64,6 @@ Pulled from `/api/express/stats?since=2026-12-20` (Bearer CRON_SECRET or MORNING
 - A calendar link at the end of the booking.
 - Dec 22, ~1 PM ET: link reframed as "short health form and consent so your provider can prepare". Measure confirm rate for holds created after this separately.
 - Dec 22 ~12:45 PM ET: reminders also re-send Mangomint's link text (2 per hold). Third change in the experiment window.
+
+## Change during the experiment (Dec 22, ~4 PM ET)
+Lev chose to ship the no-show fixes now instead of after the checkpoint. Express holds now also get Mangomint's 2-day reminder text and confirmation email, and the server's confirm ask moved to ~3 days before. Late cancels via Mia carry the fee. Compare holds created before and after this point separately.

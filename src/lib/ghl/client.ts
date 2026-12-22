@@ -99,6 +99,16 @@ export async function createTask(contactId: string, task: { title: string; body:
   });
 }
 
+/** The GHL contact with this phone number, or null. */
+export async function findContactByPhone(phone: string): Promise<string | null> {
+  let d = phone.replace(/\D/g, "");
+  if (d.length === 10) d = `1${d}`;
+  if (d.length < 11) return null;
+  const qs = new URLSearchParams({ locationId: GHL_LOCATION_ID, number: `+${d}` });
+  const data = await ghl<{ contact?: { id: string } | null }>(`/contacts/search/duplicate?${qs}`, { version: "2021-07-28" });
+  return data.contact?.id ?? null;
+}
+
 export async function deleteTask(contactId: string, taskId: string) {
   return ghl<unknown>(`/contacts/${contactId}/tasks/${taskId}`, { method: "DELETE", version: "2021-07-28" });
 }

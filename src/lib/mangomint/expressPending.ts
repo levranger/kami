@@ -485,13 +485,15 @@ export async function sweepUnconfirmed(): Promise<number> {
     }
   }
 
-  // 2. About 2 days before, still unconfirmed: ask again to confirm through Kami's link.
+  // 2. About 3 days before, still unconfirmed: ask again to confirm through Kami's link.
+  // (Was 18 to 54 hours before. Moved Dec 22 2026 because Mangomint now sends its own
+  // reminder text and confirmation email 2 days before, so the two don't land the same day.)
   if (day) {
     const ask = (await sql`
       UPDATE express_pending SET confirm_dm_at = now()
       WHERE status = 'pending' AND confirm_dm_at IS NULL
-        AND appt_local > to_char((now() + interval '18 hours') AT TIME ZONE 'America/New_York', 'YYYY-MM-DD"T"HH24:MI')
-        AND appt_local < to_char((now() + interval '54 hours') AT TIME ZONE 'America/New_York', 'YYYY-MM-DD"T"HH24:MI')
+        AND appt_local > to_char((now() + interval '54 hours') AT TIME ZONE 'America/New_York', 'YYYY-MM-DD"T"HH24:MI')
+        AND appt_local < to_char((now() + interval '78 hours') AT TIME ZONE 'America/New_York', 'YYYY-MM-DD"T"HH24:MI')
         AND created_at < now() - interval '6 hours'
       RETURNING appointment_id, contact_id, first_name, service, appt_local, service_id, staff_id, rehold_count
     `) as Row[];

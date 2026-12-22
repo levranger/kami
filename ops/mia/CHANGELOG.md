@@ -101,3 +101,16 @@ Muse (Dec 1–22, IG): 254 silences, FU1 sent on 112, 21 replies, 5 booked/held;
 - Follow-up active hours (8 AM–9 PM, every day) now use Business timezone instead of Contact timezone (IG contacts have no timezone).
 - Dynamic Channel Switching (fallback to SMS after 24h) is on but GHL has no phone number configured, so it can't send. Rollback: set 20 h / 3 days and Contact timezone.
 - Check: ~Dec 29, compare FU reply and booking rate vs this baseline (FU1 reply 18.8%, booked 4.5%).
+
+## 2026-12-22 ~4 PM — No-show audit fixes (Lev approved items 2, 3, 5, 6)
+Audit: May–Dec 21, 2,161 bookings; no-shows 8.9% (benchmark ~4–5%), cancels inside 24h 9.9%, bookings made 14+ days ahead lose 34%.
+Mangomint settings (changed in the app):
+- Appointment Booked, 2 days before: added "Email to client to request confirmation" and "Text message reminder to client" (with form requests). Only one text confirmation request is allowed; it stays at 1 day before.
+- Late Cancellations: staff cancellations default to Late Cancellation within 24 hours (was 1 hour).
+- Express Booking default time limit: 30 days (was 24 hours), so Yeva's Express bookings don't auto-cancel before the visit.
+- Waitlist Entries > New opening: internal email to Yevapolshkova@gmail.com.
+Code (needs deploy):
+- Express confirm ask moved from 18–54 h before to 54–78 h before (no overlap with Mangomint's 2-day text).
+- callList.ts: visits still Unconfirmed the day before (not Mia holds) → one "Call to confirm" task for Yeva (GHL task by phone, else email). Within 21 h, or all of tomorrow from the 4:35 PM run. Table unconfirmed_calls.
+- slotEvents.ts (webhook): cancel 30 min–24 h before → email Yeva "Slot opened"; no-show → task "Charge no-show fee". Table slot_events.
+- Mia cancels inside 24 h → LateCancellation, Mia says the late fee applies (no amount), Yeva gets "Charge late cancel fee".
