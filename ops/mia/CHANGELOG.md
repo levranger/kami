@@ -84,3 +84,13 @@ Lev: don't hide that the link confirms the appointment; the health form is part 
 - Prompt (backup `mia-prompt-backup-2026-12-22-before-confirm-plus-intake`): hold example now "Kami just texted you a link to confirm your appointment. It also includes a short health form and consent, so our Nurse Practitioner can review it...". Link rule: "Always say plainly that the link confirms their appointment... never hide what the link does... If they ask about a card, answer honestly as in CARD QUESTIONS." Step 6: "the last step is confirming it through the link in Kami's text, which also has a short health form and consent".
 - Book action after-text: "ask them to confirm their appointment through the link in Kami's text (it also has a short health form and consent)".
 - Reminder DMs (EN/ES/RU): confirm first, health form second.
+
+## 2026-12-22 — Reminders now go out by text too (Mangomint link re-send)
+Mangomint support (AI agent, in-app chat): no built-in automatic re-send of the Express Booking link, but "Resend Text To Complete" can be used as often as needed (no documented limit); it restarts the time limit.
+- On the day-after nudge and the ~2-days-before ask, the server first re-reads the hold in Mangomint:
+  - already confirmed → marks it confirmed, sends nothing;
+  - cancelled → sends nothing;
+  - still pending → calls resend-finalize-notifications (same number (213) 606-6507, same link), then sends the IG/FB DM.
+- If Mangomint can't be read, the DM still goes but no text.
+- New columns sms_resends, last_sms_at; /api/express/stats shows smsResends per hold.
+- Max 2 texts per hold from this (plus the original). Uses Mangomint's internal app API, so it could stop working if they change it; failures are logged and DMs still go.

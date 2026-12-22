@@ -61,6 +61,8 @@ function ensureSchema() {
       await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS lastcall_at timestamptz`;
       await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS rebook_dm_at timestamptz`;
       await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS nudged_at timestamptz`;
+      await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS sms_resends int NOT NULL DEFAULT 0`;
+      await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS last_sms_at timestamptz`;
       await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS confirm_dm_at timestamptz`;
       await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS call_task_at timestamptz`;
       await sql`ALTER TABLE express_pending ADD COLUMN IF NOT EXISTS renewed_at timestamptz`;
@@ -392,6 +394,31 @@ function miamiHour() {
 // ---------- sweep ----------
 
 /** Reminds, re-holds or hands off unconfirmed Express Bookings. Safe to call often (rows are claimed atomically). */
+/**
+ * Second channel: ask Mangomint to re-send its own "complete your booking" text
+ * (same business number, same link). Also re-checks the hold first, so a client who
+ * already confirmed gets neither the text nor the DM. Returns false if no reminder should go out.
+ */
+async function stillPendingAndResendSms(r: Row): Promise<boolean> {
+  const st = await getAppointmentState(r.appointment_id).catch(() => null);
+  if (st?.finalizedAt) {
+    await sql`UPDATE express_pending SET status = 'confirmed', status_at = now() WHERE appointment_id = ${r.appointment_id}`;
+    return false;
+  }
+  if (st?.cancelledAt) return false;
+  if (!st) return true; // can't read Mangomint right now: still send the DM, skip the text
+  try {
+    await resendFinalizeText(r.appointment_id);
+    const st2 = await getAppointmentState(r.appointment_id).catch(() => null);
+    await sql`UPDATE express_pending SET sms_resends = sms_resends + 1, last_sms_at = now(),
+      deadline_at = coalesce(${st2?.finalizeDeadlineAt ?? null}, deadline_at) WHERE appointment_id = ${r.appointment_id}`;
+    console.log("[express-pending] link text re-sent", r.appointment_id);
+  } catch (err) {
+    console.error("[express-pending] link text resend failed", r.appointment_id, err);
+  }
+  return true;
+}
+
 export async function sweepUnconfirmed(): Promise<number> {
   await ensureSchema();
   // Catch confirmations whose webhook arrived before this logic existed (or raced the insert).
@@ -452,6 +479,7 @@ export async function sweepUnconfirmed(): Promise<number> {
       RETURNING appointment_id, contact_id, first_name, service, appt_local, service_id, staff_id, rehold_count
     `) as Row[];
     for (const r of nudge) {
+      if (!(await stillPendingAndResendSms(r))) continue;
       acted++;
       await dmClient(r, "nudge");
     }
@@ -468,6 +496,7 @@ export async function sweepUnconfirmed(): Promise<number> {
       RETURNING appointment_id, contact_id, first_name, service, appt_local, service_id, staff_id, rehold_count
     `) as Row[];
     for (const r of ask) {
+      if (!(await stillPendingAndResendSms(r))) continue;
       acted++;
       await dmClient(r, "confirmAsk");
     }
@@ -634,7 +663,7 @@ export async function expressAudit(since: string) {
   await ensureSchema();
   const rows = (await sql`
     SELECT appointment_id, first_name, service, staff_id, appt_local, created_at, status, status_at, rehold_count,
-      nudged_at, confirm_dm_at, call_task_at, call_kind, renewed_at, signals->>'created' AS created_kind
+      nudged_at, confirm_dm_at, sms_resends, call_task_at, call_kind, renewed_at, signals->>'created' AS created_kind
     FROM express_pending WHERE created_at >= ${since}::date ORDER BY created_at
   `) as Record<string, unknown>[];
   const toMs = (local: string) => new Date(local + ":00-05:00").getTime();
@@ -649,7 +678,7 @@ export async function expressAudit(since: string) {
         leadDays: +((visit - created) / 864e5).toFixed(1),
         hoursToConfirm: confirmedAt ? +((confirmedAt - created) / 36e5).toFixed(1) : null,
         unconfirmedAt48h: visit - created > 48 * 3600e3 && (!confirmedAt || confirmedAt > visit - 48 * 3600e3),
-        nudged: !!r.nudged_at, askedYes: !!r.confirm_dm_at, callTask: r.call_kind ?? (r.call_task_at ? "yes" : null), renewed: !!r.renewed_at,
+        nudged: !!r.nudged_at, smsResends: r.sms_resends ?? 0, askedYes: !!r.confirm_dm_at, callTask: r.call_kind ?? (r.call_task_at ? "yes" : null), renewed: !!r.renewed_at,
       };
     });
   const n = out.length, conf = out.filter((r) => r.status === "confirmed");

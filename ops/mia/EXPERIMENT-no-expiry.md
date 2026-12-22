@@ -63,3 +63,4 @@ Pulled from `/api/express/stats?since=2026-12-20` (Bearer CRON_SECRET or MORNING
 - Naming the specialist and the reserved time in the YES message.
 - A calendar link at the end of the booking.
 - Dec 22, ~1 PM ET: link reframed as "short health form and consent so your provider can prepare". Measure confirm rate for holds created after this separately.
+- Dec 22 ~12:45 PM ET: reminders also re-send Mangomint's link text (2 per hold). Third change in the experiment window.
