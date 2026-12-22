@@ -78,3 +78,9 @@ Why: the Express Booking link is also the medical intake and consent, which lets
 - Book action after-text: "ask them to confirm by tapping the link in Kami's text (about a minute)" → "ask them to fill in the short health form and consent in Kami's text, which confirms it".
 - Code: nudgeText / confirmAskText (EN/ES/RU) reworded the same way. Still no deadline and no card mention.
 - Experiment note: third wording period starts Dec 22 ~1 PM ET; compare confirm rate separately.
+
+## 2026-12-22 (follow-up) — Say plainly it's the appointment confirmation
+Lev: don't hide that the link confirms the appointment; the health form is part of it.
+- Prompt (backup `mia-prompt-backup-2026-12-22-before-confirm-plus-intake`): hold example now "Kami just texted you a link to confirm your appointment. It also includes a short health form and consent, so our Nurse Practitioner can review it...". Link rule: "Always say plainly that the link confirms their appointment... never hide what the link does... If they ask about a card, answer honestly as in CARD QUESTIONS." Step 6: "the last step is confirming it through the link in Kami's text, which also has a short health form and consent".
+- Book action after-text: "ask them to confirm their appointment through the link in Kami's text (it also has a short health form and consent)".
+- Reminder DMs (EN/ES/RU): confirm first, health form second.

@@ -234,16 +234,16 @@ function rebookText(lang: Lang, name: string, when: string, service?: string | n
 // Day after booking: the link is the client's health form + consent (and saves their details),
 // so the provider can review it before the visit. Clear ask, no deadline (holds don't expire).
 function nudgeText(lang: Lang, name: string, when: string) {
-  if (lang === "es") return `¡Hola ${name}! 🤍 Sigo guardando tu cita del ${when}. Solo falta tu formulario corto de salud y consentimiento del mensaje de texto de Kami, para que tu especialista lo revise antes y tenga todo listo para ti. Toca el enlace para confirmar tu cita ✨ Si no lo encuentras, escríbeme por aquí.`;
-  if (lang === "ru") return `Здравствуйте${name ? `, ${name}` : ""}! 🤍 Я держу за вами запись на ${when}. Осталось только заполнить короткую анкету о здоровье и согласие из SMS от Kami, чтобы специалист заранее всё посмотрел и подготовился к вашему визиту. Нажмите на ссылку, чтобы подтвердить запись ✨ Если не нашли сообщение, напишите мне здесь.`;
-  return `Hi ${name}! 🤍 I'm still holding ${when} for you. The last step is the short health form and consent in Kami's text, so your specialist can review it ahead of time and have everything ready for you. Tap the link to confirm your visit ✨ If you can't find it, just message me here.`;
+  if (lang === "es") return `¡Hola ${name}! 🤍 Sigo guardando tu cita del ${when}. Solo falta confirmarla con el enlace del mensaje de texto de Kami. También incluye un formulario corto de salud y consentimiento, para que tu especialista lo revise antes y tenga todo listo para ti ✨ Si no lo encuentras, escríbeme por aquí.`;
+  if (lang === "ru") return `Здравствуйте${name ? `, ${name}` : ""}! 🤍 Я держу за вами запись на ${when}. Осталось только подтвердить её по ссылке из SMS от Kami. Там же короткая анкета о здоровье и согласие, чтобы специалист заранее всё посмотрел и подготовился к вашему визиту ✨ Если не нашли сообщение, напишите мне здесь.`;
+  return `Hi ${name}! 🤍 I'm still holding ${when} for you. The last step is confirming it through the link in Kami's text. It also has a short health form and consent, so your specialist can review it ahead of time and have everything ready for you ✨ If you can't find it, just message me here.`;
 }
 
 // About 2 days before, still unconfirmed: same ask, framed as preparing for the visit. No deadline, no threat.
 function confirmAskText(lang: Lang, name: string, when: string) {
-  if (lang === "es") return `${name ? `${name}, t` : "T"}u cita del ${when} sigue esperando tu confirmación 🤍 Llena el formulario corto de salud y consentimiento del mensaje de Kami para que podamos prepararnos para tu visita. Si tienes algún problema con el enlace, dime y te ayudo ✨`;
-  if (lang === "ru") return `${name ? `${name}, в` : "В"}аша запись на ${when} всё ещё ждёт подтверждения 🤍 Заполните, пожалуйста, короткую анкету о здоровье и согласие из SMS от Kami, чтобы мы подготовились к вашему визиту. Если со ссылкой что-то не так, напишите мне, я помогу ✨`;
-  return `${name ? `${name}, y` : "Y"}our spot on ${when} is still waiting for your confirmation 🤍 Please fill in the short health form and consent in Kami's text so we can get everything ready for your visit. Any trouble with the link, just tell me and I'll help ✨`;
+  if (lang === "es") return `${name ? `${name}, t` : "T"}u cita del ${when} sigue esperando tu confirmación 🤍 Confírmala con el enlace del mensaje de Kami, que también incluye un formulario corto de salud y consentimiento para prepararnos para tu visita. Si tienes algún problema con el enlace, dime y te ayudo ✨`;
+  if (lang === "ru") return `${name ? `${name}, в` : "В"}аша запись на ${when} всё ещё ждёт подтверждения 🤍 Подтвердите её, пожалуйста, по ссылке из SMS от Kami, там же короткая анкета о здоровье и согласие, чтобы мы подготовились к визиту. Если со ссылкой что-то не так, напишите мне, я помогу ✨`;
+  return `${name ? `${name}, y` : "Y"}our spot on ${when} is still waiting for your confirmation 🤍 Please confirm it through the link in Kami's text, which also has a short health form and consent so we can get everything ready for your visit. Any trouble with the link, just tell me and I'll help ✨`;
 }
 
 /** Did the client answer yes after our confirm request? */
