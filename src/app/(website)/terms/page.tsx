@@ -54,7 +54,8 @@ export default function TermsPage() {
 
               <h2>2. Appointments &amp; Cancellations</h2>
               <p>
-                Appointments are booked through our online scheduling system. We ask that you provide at least 24 hours&apos; notice if you need to cancel or reschedule. Late cancellations or no-shows may be subject to a cancellation fee as communicated at the time of booking.
+                Appointments are booked through our online scheduling system. We ask that you provide at least 24 hours&apos; notice if you need to cancel or reschedule. Late cancellations (less than 24 hours&apos; notice) and no-shows are subject to a $50 fee. See our{" "}
+                <Link href="/cancellation-policy" className="text-gold hover:text-gold-dark transition-colors">Cancellation Policy</Link>.
               </p>
 
               <h2>3. Website Use</h2>

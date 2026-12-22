@@ -30,6 +30,7 @@ export default function SiteMapPage() {
               <li><Link href="/blog" className="font-inter text-sm text-[#1A1A1A] hover:text-gold transition-colors">Blog</Link></li>
               <li><Link href="/privacy-policy" className="font-inter text-sm text-[#1A1A1A] hover:text-gold transition-colors">Privacy Policy</Link></li>
               <li><Link href="/terms" className="font-inter text-sm text-[#1A1A1A] hover:text-gold transition-colors">Terms of Service</Link></li>
+              <li><Link href="/cancellation-policy" className="font-inter text-sm text-[#1A1A1A] hover:text-gold transition-colors">Cancellation Policy</Link></li>
             </ul>
           </section>
 
