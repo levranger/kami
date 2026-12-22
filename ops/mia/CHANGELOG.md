@@ -60,3 +60,7 @@
 - Code: day-after nudge and 2-days-before DM now ask to confirm through the link (EN/RU/ES). The 2-days-before message no longer asks for YES.
 - NOT done: re-sending Mangomint's link SMS from code. That call resets the Express deadline (likely to the 24h default), which would bring expiry back. Needs one supervised test first.
 - Backup: Chrome localStorage on app.gohighlevel.com, key "mia-prompt-backup-2026-12-21-before-confirm-wording". Verified after reload, 12 tokens intact.
+
+## 2026-12-21 (late): handoff audit fixes after the first email
+- First email said "11 handoffs today" but it was the 7-day backfill (most from Dec 18 to 20, before the fixes). Now the header and subject split today vs earlier days, and each handoff shows its date.
+- The audit AI gets an ALREADY_LIVE list (src/lib/handoffs.ts) so it stops proposing shipped fixes; handoffs before a fix's date are marked "fixed since". Add a line there whenever Mia gains a capability.

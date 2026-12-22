@@ -112,13 +112,24 @@ const CATEGORIES = [
   "existing_visit", "question_not_in_prompt", "availability_problem", "tool_failed", "price_or_package", "other", "not_a_handoff",
 ] as const;
 
+/** Fixes already shipped, so the audit doesn't re-propose them. Add a line whenever Mia gains a capability. */
+const ALREADY_LIVE = [
+  "2026-12-20: Mia moves and cancels existing visits herself (lookup, move, cancel actions); late arrivals get a warm reply, no handoff.",
+  "2026-12-20: Express Booking holds never expire before the visit; reminders by DM; Yeva calls the day before if unconfirmed.",
+  "2026-12-20 night: lookup matches phone + last name (typos ok), else phone + first name, else asks for the visit date.",
+  "2026-12-20 night: collaboration requests get the link kamiaesthetics.com/collab, no handoff.",
+  "2026-12-21 evening: 'am I confirmed?' -> Mia runs Check booking confirmation and, if not confirmed, says the link in Kami's text is the last step.",
+].map((l) => `- ${l}`).join("\n");
+
 const SYSTEM = `You audit handoffs by "Mia", the AI DM assistant of Kami Aesthetics (med spa in Aventura, FL: Botox, filler, laser hair removal, IPL, IV, skin). Each item is a chat up to the moment Mia told the client "our team will message you" (a handoff to a human). Find WHY she handed off and whether a better prompt, knowledge or tool would have let her finish on her own. Rules she follows: hand off only for a human request, complaint, symptom now, refusing to share name/phone or add a card, billing/Cherry/refunds, booking not found twice, or something only staff can do. Moving/cancelling visits and health questions she should handle herself.
 Return JSON only:
 {"items":[{"id":number,"is_handoff":boolean,"category":one of ${JSON.stringify(CATEGORIES)},"reason":"one short sentence, what the client needed","avoidable":boolean,"fix":"if avoidable: the concrete change (prompt rule, knowledge fact, or tool) in one sentence, else empty"}],
 "summary":"3 to 5 sentences: patterns today, what's working, what isn't",
 "proposals":[{"type":"prompt"|"knowledge"|"tool"|"process","change":"exact change to make","why":"evidence from today's chats, with counts","impact":"high"|"medium"|"low"}],
 "knowledge_gaps":["facts clients asked that Mia didn't know"]}
-Be concrete and short. Only propose changes backed by today's chats. Never include phone numbers.`;
+Be concrete and short. Only propose changes backed by these chats. Never include phone numbers.
+ALREADY LIVE (never propose these again; if a handoff happened BEFORE the date shown, set avoidable false and fix "fixed since <date>"):
+${ALREADY_LIVE}`;
 
 async function ai(user: string) {
   const key = process.env.MORNING_BRIEF_OPENAI_KEY ?? process.env.OPENAI_API_KEY;
@@ -157,7 +168,7 @@ export async function auditHandoffs({ send = true } = {}) {
   let report: Report = {};
   if (rows.length) {
     const user = rows.map((r) =>
-      `### id ${r.id}${r.name ? ` (${r.name.split(" ")[0]})` : ""}\n` +
+      `### id ${r.id}${r.name ? ` (${r.name.split(" ")[0]})` : ""}, handed off ${nyDay(new Date(r.handoff_at))}\n` +
       r.transcript.map((l) => `${l.from === "client" ? "Client" : "Kami"}: ${l.text.replace(/\+?\d[\d\s().-]{8,}\d/g, "[phone]")}`).join("\n"),
     ).join("\n\n");
     report = await ai(`Handoffs to audit: ${rows.length}\n\n${user}`);
@@ -182,10 +193,11 @@ export async function auditHandoffs({ send = true } = {}) {
   if (send) {
     const html = renderAudit(day, rows, report, week, waits, unanswered);
     const avoid = (report.items ?? []).filter((i) => i.is_handoff && i.avoidable).length;
+    const todayN = real.filter((r) => nyDay(new Date(r.handoff_at)) === day).length;
     const r = await new Resend(process.env.RESEND_API_KEY).emails.send({
       from: `Mia Audit <${process.env.BOOKING_FROM_EMAIL ?? "bookings@kamiaesthetics.com"}>`,
       to: [LEV_EMAIL],
-      subject: `Mia handoffs ${day}: ${real.length} handoff${real.length === 1 ? "" : "s"}${real.length ? `, ${avoid} avoidable` : ""}`,
+      subject: `Mia handoffs ${day}: ${todayN} today${real.length > todayN ? ` (+${real.length - todayN} earlier)` : ""}${real.length ? `, ${avoid} avoidable` : ""}${unanswered ? `, ${unanswered} unanswered` : ""}`,
       html,
     });
     if (r.error) throw new Error(`email failed: ${JSON.stringify(r.error)}`);
@@ -203,14 +215,14 @@ function renderAudit(day: string, rows: Row[], rep: Report, week: { category: st
   const p = (t: string) => `<p style="font-size:14px;line-height:1.55;color:#1A1A1A;margin:6px 0">${t}</p>`;
   return `<div style="font-family:Arial,Helvetica,sans-serif;max-width:680px;margin:0 auto;padding:16px">
 <div style="font-size:11px;letter-spacing:2px;color:#C9A96E;text-transform:uppercase">Mia handoff audit · ${esc(day)}</div>
-${p(`<b>${items.length}</b> handoff${items.length === 1 ? "" : "s"} today · <b>${items.filter((i) => i.avoidable).length}</b> avoidable · team first reply median <b>${fmtWait(median)}</b>${unanswered ? ` · <b style="color:#B42318">${unanswered} still unanswered</b>` : ""}`)}
+${p(`<b>${items.filter((i) => byId.get(i.id) && nyDay(new Date(byId.get(i.id)!.handoff_at)) === day).length}</b> handoff(s) today${items.some((i) => byId.get(i.id) && nyDay(new Date(byId.get(i.id)!.handoff_at)) !== day) ? ` (+${items.filter((i) => byId.get(i.id) && nyDay(new Date(byId.get(i.id)!.handoff_at)) !== day).length} from earlier days, reviewed for the first time)` : ""} · <b>${items.filter((i) => i.avoidable).length}</b> avoidable · team first reply median <b>${fmtWait(median)}</b>${unanswered ? ` · <b style="color:#B42318">${unanswered} still unanswered</b>` : ""}`)}
 ${rep.summary ? p(esc(rep.summary)) : rows.length ? "" : p("No handoffs today. Mia handled every chat herself.")}
 ${rep.proposals?.length ? h("Proposed changes (nothing changed yet)") + rep.proposals.map((x, i) => p(`<b>${i + 1}. [${esc(x.type)}, ${esc(x.impact)}]</b> ${esc(x.change)}<br><span style="color:#6B6B6B">${esc(x.why)}</span>`)).join("") : ""}
 ${rep.knowledge_gaps?.length ? h("Knowledge gaps") + p(rep.knowledge_gaps.map((g) => `• ${esc(g)}`).join("<br>")) : ""}
 ${items.length ? h("Each handoff") + items.map((i) => {
   const r = byId.get(i.id);
   const waited = r?.first_reply_at ? (new Date(r.first_reply_at).getTime() - new Date(r.handoff_at).getTime()) / 60000 : null;
-  return p(`<b>${esc(r?.name?.split(" ")[0] ?? "Client")}</b> · ${esc(i.category.replace(/_/g, " "))}${i.avoidable ? ` · <span style="color:#B8944F">avoidable</span>` : ""} · reply ${fmtWait(waited)}<br>${esc(i.reason)}${i.fix ? `<br><span style="color:#6B6B6B">Fix: ${esc(i.fix)}</span>` : ""}${r ? `<br><a href="${link(r.conversation_id)}" style="color:#B8944F;font-size:12px">Open chat</a>` : ""}`);
+  return p(`<b>${esc(r?.name?.split(" ")[0] ?? "Client")}</b> · ${r ? esc(nyDay(new Date(r.handoff_at)).slice(5)) + " · " : ""}${esc(i.category.replace(/_/g, " "))}${i.avoidable ? ` · <span style="color:#B8944F">avoidable</span>` : ""} · reply ${fmtWait(waited)}<br>${esc(i.reason)}${i.fix ? `<br><span style="color:#6B6B6B">Fix: ${esc(i.fix)}</span>` : ""}${r ? `<br><a href="${link(r.conversation_id)}" style="color:#B8944F;font-size:12px">Open chat</a>` : ""}`);
 }).join("") : ""}
 ${week.length ? h("Last 7 days by reason") + `<table style="font-size:13px;border-collapse:collapse">${week.map((w) => `<tr><td style="padding:3px 14px 3px 0">${esc((w.category ?? "unlabeled").replace(/_/g, " "))}</td><td style="padding:3px 14px 3px 0"><b>${w.n}</b></td><td style="color:#6B6B6B">${w.avoidable} avoidable</td></tr>`).join("")}</table>` : ""}
 <p style="font-size:12px;color:#6B6B6B;margin-top:24px">Nothing is changed automatically. Reply in our chat with which proposals to apply.</p>
