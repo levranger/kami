@@ -112,5 +112,5 @@ Mangomint settings (changed in the app):
 Code (needs deploy):
 - Express confirm ask moved from 18–54 h before to 54–78 h before (no overlap with Mangomint's 2-day text).
 - callList.ts: visits still Unconfirmed the day before (not Mia holds) → one "Call to confirm" task for Yeva (GHL task by phone, else email). Within 21 h, or all of tomorrow from the 4:35 PM run. Table unconfirmed_calls.
-- slotEvents.ts (webhook): cancel 30 min–24 h before → email Yeva "Slot opened"; no-show → task "Charge no-show fee". Table slot_events.
-- Mia cancels inside 24 h → LateCancellation, Mia says the late fee applies (no amount), Yeva gets "Charge late cancel fee".
+- slotEvents.ts (webhook): cancel 30 min–24 h before → email Yeva "Slot opened"; no-show → task "Charge $50 no-show fee". Table slot_events.
+- Mia cancels inside 24 h → LateCancellation, Yeva gets "Charge $50 late cancel fee". Lev: fee is $50 (no-show and late cancel); Mia never mentions the fee, she just offers to reschedule first.

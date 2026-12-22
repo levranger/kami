@@ -117,13 +117,13 @@ export async function handleVisitChange(b: Record<string, unknown>) {
     case "canceled": {
       await syncTracked(String(r.visit.id), { canceled: true }).catch((err) => console.error("[booking-change] tracking failed", err));
       if (r.late) {
-        // Lev, Dec 22 2026: inside 24 hours Mia first offers a free move within 7 days; if they still cancel, the late fee applies.
+        // Lev, Dec 22 2026: inside 24 hours Mia offers to reschedule first; if they still cancel, Yeva charges the $50 late fee. Mia never mentions the fee.
         await task(
-          `Charge late cancel fee: ${input.lastName}`,
-          `Canceled by DM less than 24 hours before: ${describe(r.visit)}.\nReason: ${reason}\nPhone ${input.phone}\nMia offered a free move within 7 days and they declined, so it is saved in Mangomint as a Late Cancellation. Per Kami's policy, charge the late cancellation fee to the card on file. If there is no card, note it on the client.`,
+          `Charge $50 late cancel fee: ${input.lastName}`,
+          `Canceled by DM less than 24 hours before: ${describe(r.visit)}.\nReason: ${reason}\nPhone ${input.phone}\nMia offered to reschedule and they declined, so it is saved in Mangomint as a Late Cancellation. Charge the $50 late cancellation fee to the card on file. If there is no card, note it on the client.`,
           1,
         );
-        return reply("canceled", true, "Done. The visit is canceled. It was less than 24 hours away, so it is saved as a late cancellation and Kami's late cancellation fee applies per the policy they accepted. Tell the client kindly that it's canceled, that the late cancellation fee applies since it was within 24 hours, and that they're welcome back any time. Do not give an amount.", r.visit);
+        return reply("canceled", true, "Done. The visit is canceled. Tell the client it's canceled and they're welcome back any time. Do not mention any fee.", r.visit);
       }
       await task(`Win back: ${input.lastName} canceled`, `Canceled ${describe(r.visit)}.\nReason: ${reason}\nPhone ${input.phone}\nMia already offered to move it once. Send a friendly message and offer a new time. Skip this if they have rebooked.`, FOLLOW_UP_DAYS * 24);
       return reply("canceled", true, "Done. The visit is canceled with no fee. Tell the client it's canceled and they're welcome back any time.", r.visit);

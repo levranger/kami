@@ -59,10 +59,10 @@ export async function onSlotEvent(kind: string, p: ParsedAppointment): Promise<v
     } else {
       await taskForYeva({
         phone: p.phoneDigits || null,
-        title: `Charge no-show fee: ${name}`,
+        title: `Charge $50 no-show fee: ${name}`,
         body:
           `${name} was marked a no-show for ${service} with ${staff} on ${when}.\n` +
-          `Per Kami's policy, charge the no-show fee to the card on file in Mangomint. If there is no card, note it on the client.\n` +
+          `Charge the $50 no-show fee to the card on file in Mangomint. If there is no card, note it on the client.\n` +
           `The rebook texts go out automatically from Mangomint, no need to send one.`,
         dueInMins: 60,
       });
