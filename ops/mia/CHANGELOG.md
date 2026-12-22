@@ -94,3 +94,10 @@ Mangomint support (AI agent, in-app chat): no built-in automatic re-send of the 
 - If Mangomint can't be read, the DM still goes but no text.
 - New columns sms_resends, last_sms_at; /api/express/stats shows smsResends per hold.
 - Max 2 texts per hold from this (plus the original). Uses Mangomint's internal app API, so it could stop working if they change it; failures are logged and DMs still go.
+
+## 2026-12-22 ~2:40 PM — Auto follow-up timing (GHL "Contact Stopped Replying")
+Muse (Dec 1–22, IG): 254 silences, FU1 sent on 112, 21 replies, 5 booked/held; FU2 at 3 days never delivered (outside IG 24h window).
+- Was: FU1 20 hours, FU2 3 days. Now: FU1 5 hours, FU2 15 hours (both inside 24h even if GHL counts FU2 from FU1).
+- Follow-up active hours (8 AM–9 PM, every day) now use Business timezone instead of Contact timezone (IG contacts have no timezone).
+- Dynamic Channel Switching (fallback to SMS after 24h) is on but GHL has no phone number configured, so it can't send. Rollback: set 20 h / 3 days and Contact timezone.
+- Check: ~Dec 29, compare FU reply and booking rate vs this baseline (FU1 reply 18.8%, booked 4.5%).
