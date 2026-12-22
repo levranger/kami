@@ -231,18 +231,19 @@ function rebookText(lang: Lang, name: string, when: string, service?: string | n
   return `Hi ${name}! 🤍 Your hold for ${when} expired before it was confirmed. Want me to find you a new time${svc ? ` for your ${svc}` : ""}? Just reply and I'll send you the openings ✨`;
 }
 
-// Day after booking: clear ask to confirm through Kami's text. No deadline (the hold does not expire).
+// Day after booking: the link is the client's health form + consent (and saves their details),
+// so the provider can review it before the visit. Clear ask, no deadline (holds don't expire).
 function nudgeText(lang: Lang, name: string, when: string) {
-  if (lang === "es") return `¡Hola ${name}! 🤍 Sigo guardando tu cita del ${when}, solo falta que la confirmes. Toca el enlace del mensaje de texto que te envió Kami para confirmarla ✨ Si no lo encuentras, escríbeme por aquí.`;
-  if (lang === "ru") return `Здравствуйте${name ? `, ${name}` : ""}! 🤍 Я держу за вами запись на ${when}, осталось только её подтвердить. Нажмите на ссылку в SMS от Kami, чтобы подтвердить ✨ Если не нашли сообщение, напишите мне здесь.`;
-  return `Hi ${name}! 🤍 I'm still holding ${when} for you, it's just not confirmed yet. Tap the link in the text Kami sent you to lock it in ✨ If you can't find it, just message me here.`;
+  if (lang === "es") return `¡Hola ${name}! 🤍 Sigo guardando tu cita del ${when}. Solo falta tu formulario corto de salud y consentimiento del mensaje de texto de Kami, para que tu especialista lo revise antes y tenga todo listo para ti. Toca el enlace para confirmar tu cita ✨ Si no lo encuentras, escríbeme por aquí.`;
+  if (lang === "ru") return `Здравствуйте${name ? `, ${name}` : ""}! 🤍 Я держу за вами запись на ${when}. Осталось только заполнить короткую анкету о здоровье и согласие из SMS от Kami, чтобы специалист заранее всё посмотрел и подготовился к вашему визиту. Нажмите на ссылку, чтобы подтвердить запись ✨ Если не нашли сообщение, напишите мне здесь.`;
+  return `Hi ${name}! 🤍 I'm still holding ${when} for you. The last step is the short health form and consent in Kami's text, so your specialist can review it ahead of time and have everything ready for you. Tap the link to confirm your visit ✨ If you can't find it, just message me here.`;
 }
 
-// About 2 days before, still not confirmed: ask again to confirm through the link. No deadline, no threat.
+// About 2 days before, still unconfirmed: same ask, framed as preparing for the visit. No deadline, no threat.
 function confirmAskText(lang: Lang, name: string, when: string) {
-  if (lang === "es") return `${name ? `${name}, t` : "T"}u cita del ${when} sigue esperando tu confirmación 🤍 Toca el enlace del mensaje de texto de Kami y listo. Si tienes algún problema con él, dime y te ayudo ✨`;
-  if (lang === "ru") return `${name ? `${name}, в` : "В"}аша запись на ${when} всё ещё ждёт подтверждения 🤍 Нажмите на ссылку в SMS от Kami, и всё готово. Если с ней что-то не так, напишите мне, я помогу ✨`;
-  return `${name ? `${name}, y` : "Y"}our spot on ${when} is still waiting for your confirmation 🤍 Tap the link in Kami's text and you're all set. Any trouble with it, just tell me and I'll help ✨`;
+  if (lang === "es") return `${name ? `${name}, t` : "T"}u cita del ${when} sigue esperando tu confirmación 🤍 Llena el formulario corto de salud y consentimiento del mensaje de Kami para que podamos prepararnos para tu visita. Si tienes algún problema con el enlace, dime y te ayudo ✨`;
+  if (lang === "ru") return `${name ? `${name}, в` : "В"}аша запись на ${when} всё ещё ждёт подтверждения 🤍 Заполните, пожалуйста, короткую анкету о здоровье и согласие из SMS от Kami, чтобы мы подготовились к вашему визиту. Если со ссылкой что-то не так, напишите мне, я помогу ✨`;
+  return `${name ? `${name}, y` : "Y"}our spot on ${when} is still waiting for your confirmation 🤍 Please fill in the short health form and consent in Kami's text so we can get everything ready for your visit. Any trouble with the link, just tell me and I'll help ✨`;
 }
 
 /** Did the client answer yes after our confirm request? */

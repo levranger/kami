@@ -68,3 +68,13 @@
 ## 2026-12-21 (late): reminder language fix
 - Bug: Sofía's chat was Spanish but our reminders went in English. Language came only from the client's own messages; her only reply was "Recibido".
 - Now: client's words first (more short Spanish words recognized), then the language Mia used in the last 6 outbound messages. Tests in /home/claude/tests/lang.test.ts.
+
+## 2026-12-22 — Link framed as health form + consent, not "confirm/card"
+Why: the Express Booking link is also the medical intake and consent, which lets the provider check contraindications and prepare. Framing it only as "confirm" reads like "give us your card first".
+- Prompt (backup key `mia-prompt-backup-2026-12-22-before-intake-wording`):
+  - Hold example: "To confirm it, just tap the link in the text Kami sent to your phone. It takes about a minute ✨" → "Kami just texted you a short health form and consent, so our Nurse Practitioner can review it before your visit and have everything ready for you. Tap the link to fill it in and confirm, it takes a couple of minutes ✨" (laser: "our laser specialist").
+  - Link question: now "Present the link as the health and consent form that lets us prepare for their visit, never as a payment step..." (was "it confirms their appointment and saves their details for the visit, and takes about a minute.")
+  - Step 6 false branch: "it just needs their confirmation through the link in Kami's text, which takes about a minute." → "the last step is the short health form and consent in Kami's text, which confirms it and takes a couple of minutes."
+- Book action after-text: "ask them to confirm by tapping the link in Kami's text (about a minute)" → "ask them to fill in the short health form and consent in Kami's text, which confirms it".
+- Code: nudgeText / confirmAskText (EN/ES/RU) reworded the same way. Still no deadline and no card mention.
+- Experiment note: third wording period starts Dec 22 ~1 PM ET; compare confirm rate separately.
