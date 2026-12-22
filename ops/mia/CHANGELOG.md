@@ -48,3 +48,15 @@
 - Every Mia handoff is saved in table mia_handoffs: the last 20 messages up to Mia's handoff line, when the team first replied, and later the AI verdict (category, reason, avoidable, fix).
 - Detection: GHL Human Handover only assigns the chat (no webhook), so capture scans recent IG/FB chats for Mia's fixed handoff wording (EN/RU/ES, see HANDOFF_RE in src/lib/handoffs.ts). Runs inside the 5 daily /api/cron/express runs; the first run backfills 7 days.
 - Daily audit: /api/cron/handoffs?mode=audit at 02:30 UTC (9:30 PM EST). AI reviews new handoffs, stores verdicts plus a report in mia_handoff_audits, emails Lev (levranger@gmail.com) with counts, team reply time, unanswered handoffs, proposed prompt/knowledge/tool changes and knowledge gaps. Phone numbers are masked before the AI sees them. Nothing is changed automatically.
+
+## 2026-12-21 (evening): firmer confirm wording for holds (prompt + reminders)
+- Goal (Lev): clearly ask clients to confirm through Kami's text (which adds the card), still no deadline since holds don't expire.
+- Prompt Step 5 hold example old: "Your spot is saved, Soraya 🤍 Wednesday, Dec 23 at 4:00 PM for your half syringe lip filler. Kami will text you a short form to fill in your details whenever you have a minute, and I'll send you our address before your visit ✨"
+- New: "I'm holding Wednesday, Dec 23 at 4:00 PM for your half syringe lip filler, Soraya 🤍 To confirm it, just tap the link in the text Kami sent to your phone. It takes about a minute ✨"
+- "No urgency..." sentence -> "Always ask clearly for the confirmation, but never invent urgency: the hold does not expire..." ; form question answer -> it confirms the appointment and takes about a minute.
+- YES rule -> on yes/done run Check booking confirmation; if not confirmed, say the link is the last step.
+- Step 6 false branch -> "holding their spot, it just needs their confirmation through the link in Kami's text".
+- Booking action after-text (old) "...their spot is saved, Kami will text a short form to fill in whenever they have a minute; no deadline, no urgency, never all set, booked or cards..." -> "...you are holding it for them; ask them to confirm by tapping the link in Kami's text (about a minute). No deadline, never all set or booked, no cards..."
+- Code: day-after nudge and 2-days-before DM now ask to confirm through the link (EN/RU/ES). The 2-days-before message no longer asks for YES.
+- NOT done: re-sending Mangomint's link SMS from code. That call resets the Express deadline (likely to the 24h default), which would bring expiry back. Needs one supervised test first.
+- Backup: Chrome localStorage on app.gohighlevel.com, key "mia-prompt-backup-2026-12-21-before-confirm-wording". Verified after reload, 12 tokens intact.

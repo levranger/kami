@@ -224,18 +224,18 @@ function rebookText(lang: Lang, name: string, when: string, service?: string | n
   return `Hi ${name}! 🤍 Your hold for ${when} expired before it was confirmed. Want me to find you a new time${svc ? ` for your ${svc}` : ""}? Just reply and I'll send you the openings ✨`;
 }
 
-// Day after booking: gentle, no deadline.
+// Day after booking: clear ask to confirm through Kami's text. No deadline (the hold does not expire).
 function nudgeText(lang: Lang, name: string, when: string) {
-  if (lang === "es") return `¡Hola ${name}! 🤍 Tu cita del ${when} está guardada para ti. Cuando tengas un minuto, llena el formulario corto que Kami te envió por mensaje de texto para tener tus datos ✨ Si no lo encuentras, escríbeme por aquí.`;
-  if (lang === "ru") return `Здравствуйте${name ? `, ${name}` : ""}! 🤍 Ваша запись на ${when} сохранена за вами. Когда будет минутка, заполните, пожалуйста, короткую форму из SMS от Kami, чтобы у нас были ваши данные ✨ Если не нашли сообщение, напишите мне здесь.`;
-  return `Hi ${name}! 🤍 Your appointment on ${when} is saved for you. Whenever you have a minute, fill in the short form Kami texted you so we have your details ✨ If you can't find it, just message me here.`;
+  if (lang === "es") return `¡Hola ${name}! 🤍 Sigo guardando tu cita del ${when}, solo falta que la confirmes. Toca el enlace del mensaje de texto que te envió Kami para confirmarla ✨ Si no lo encuentras, escríbeme por aquí.`;
+  if (lang === "ru") return `Здравствуйте${name ? `, ${name}` : ""}! 🤍 Я держу за вами запись на ${when}, осталось только её подтвердить. Нажмите на ссылку в SMS от Kami, чтобы подтвердить ✨ Если не нашли сообщение, напишите мне здесь.`;
+  return `Hi ${name}! 🤍 I'm still holding ${when} for you, it's just not confirmed yet. Tap the link in the text Kami sent you to lock it in ✨ If you can't find it, just message me here.`;
 }
 
-// About 2 days before: ask for a YES, give the address. No deadline, no threat.
+// About 2 days before, still not confirmed: ask again to confirm through the link. No deadline, no threat.
 function confirmAskText(lang: Lang, name: string, when: string) {
-  if (lang === "es") return `¡Hola ${name}! 🤍 Te esperamos el ${when}. ¿Me confirmas que vienes respondiendo SÍ? Estamos en 2999 NE 191st St, Suite 906 (piso 9), Aventura, frente a Aventura Mall, estacionamiento gratis abajo. Mapa: ${MAPS_LINK} ✨`;
-  if (lang === "ru") return `Здравствуйте${name ? `, ${name}` : ""}! 🤍 Ждём вас ${when}. Подтвердите, пожалуйста, что придёте, ответив ДА. Мы находимся по адресу 2999 NE 191st St, Suite 906 (9 этаж), Aventura, напротив Aventura Mall, бесплатная парковка внизу. Карта: ${MAPS_LINK} ✨`;
-  return `Hi ${name}! 🤍 Looking forward to seeing you on ${when}. Can you reply YES to confirm you're coming? We're at 2999 NE 191st St, Suite 906 (9th floor), Aventura, across from Aventura Mall, free parking downstairs. Map: ${MAPS_LINK} ✨`;
+  if (lang === "es") return `${name ? `${name}, t` : "T"}u cita del ${when} sigue esperando tu confirmación 🤍 Toca el enlace del mensaje de texto de Kami y listo. Si tienes algún problema con él, dime y te ayudo ✨`;
+  if (lang === "ru") return `${name ? `${name}, в` : "В"}аша запись на ${when} всё ещё ждёт подтверждения 🤍 Нажмите на ссылку в SMS от Kami, и всё готово. Если с ней что-то не так, напишите мне, я помогу ✨`;
+  return `${name ? `${name}, y` : "Y"}our spot on ${when} is still waiting for your confirmation 🤍 Tap the link in Kami's text and you're all set. Any trouble with it, just tell me and I'll help ✨`;
 }
 
 /** Did the client answer yes after our confirm request? */
@@ -446,7 +446,7 @@ export async function sweepUnconfirmed(): Promise<number> {
     }
   }
 
-  // 2. About 2 days before: ask for a YES (address included).
+  // 2. About 2 days before, still unconfirmed: ask again to confirm through Kami's link.
   if (day) {
     const ask = (await sql`
       UPDATE express_pending SET confirm_dm_at = now()

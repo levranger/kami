@@ -16,6 +16,10 @@ Now:
 5. Morning before the visit, still unconfirmed: task for Yeva, either "Call to confirm" (no answer) or "Confirmed by DM, no card yet" (replied YES).
 6. Runs 5 times a day (8:35 AM, 10:35 AM, 1:35 PM, 4:35 PM, 7:35 PM ET). DMs only 9 AM to 9 PM.
 
+## Change during the experiment
+
+Dec 21, 9:45 PM: wording made firmer (clear ask to confirm through Kami's link, still no deadline). Compare holds created before and after this point separately.
+
 ## Why
 
 Since Dec 1: 34 holds, 22 confirmed, 5 expired, none of the expired clients rebooked. Every expiration was booked 3+ days out. Under 3 days lead time: 12 of 12 confirmed. 3+ days: 11 of 16. 16 of 22 confirmations came within about an hour. The hypothesis: the 24 hour deadline was killing far-out bookings without adding commitment, and the urgency wording hurt more than it helped.
