@@ -64,3 +64,7 @@
 ## 2026-12-21 (late): handoff audit fixes after the first email
 - First email said "11 handoffs today" but it was the 7-day backfill (most from Dec 18 to 20, before the fixes). Now the header and subject split today vs earlier days, and each handoff shows its date.
 - The audit AI gets an ALREADY_LIVE list (src/lib/handoffs.ts) so it stops proposing shipped fixes; handoffs before a fix's date are marked "fixed since". Add a line there whenever Mia gains a capability.
+
+## 2026-12-21 (late): reminder language fix
+- Bug: Sofía's chat was Spanish but our reminders went in English. Language came only from the client's own messages; her only reply was "Recibido".
+- Now: client's words first (more short Spanish words recognized), then the language Mia used in the last 6 outbound messages. Tests in /home/claude/tests/lang.test.ts.

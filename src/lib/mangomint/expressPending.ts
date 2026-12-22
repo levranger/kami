@@ -171,10 +171,17 @@ export async function onMangomintWebhook(payload: unknown) {
 
 type Lang = "en" | "es" | "ru";
 
-function detectLanguage(texts: string[]): Lang {
-  const t = texts.join(" ");
-  if (/[А-Яа-яЁё]/.test(t)) return "ru";
-  if (/[ñ¿¡]|\b(hola|gracias|quiero|cita|precio|cuánto|cuanto|por favor|buenos|buenas|estaría|sí)\b/i.test(t)) return "es";
+/** Language of the chat: the client's own words first, then the language Mia has been writing in. */
+export function detectLanguage(inbound: string[], outbound: string[] = []): Lang {
+  const es = /[ñ¿¡]|\b(hola|gracias|quiero|cita|precio|cuánto|cuanto|por favor|buenos|buenas|estaría|sí|recibido|perfecto|claro|listo|vale|dale|mañana|horario|tu cita|para tu|estoy|confirmo)\b/i;
+  const ru = /[А-Яа-яЁё]/;
+  const client = inbound.join(" ");
+  if (ru.test(client)) return "ru";
+  if (es.test(client)) return "es";
+  // Short client replies ("ok", "Recibido", emojis) say little; Mia answers in the client's language, so follow her.
+  const mia = outbound.slice(-6).join(" ");
+  if (ru.test(mia)) return "ru";
+  if (es.test(mia)) return "es";
   return "en";
 }
 
@@ -288,7 +295,10 @@ async function dmClient(r: Row, kind: "reminder" | "rehold" | "confirmed" | "las
       console.log("[express-pending] confirmation already in thread, not repeating", r.appointment_id);
       return true;
     }
-    const lang = detectLanguage(msgs.filter((m) => m.direction === "inbound").map((m) => m.body ?? ""));
+    const lang = detectLanguage(
+      msgs.filter((m) => m.direction === "inbound").map((m) => m.body ?? ""),
+      msgs.filter((m) => m.direction === "outbound").map((m) => m.body ?? ""),
+    );
     const name = (r.first_name || "").trim() || (lang === "es" ? "linda" : lang === "ru" ? "" : "Love");
     const when = whenText(r.appt_local, lang);
     const text =
