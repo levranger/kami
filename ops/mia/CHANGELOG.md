@@ -126,3 +126,8 @@ Code (needs deploy):
 ## 2026-12-24 — Visit lengths (Lev)
 - Server (src/lib/mangomint/visitLength.ts): Botox(42) 45, Filler(46) 60, Laser hair removal(53) 45, Must Have(57/58) 30 are FIXED (override Mia's durationMins); IPL(47–51) at least 45. Was: Botox 30, Filler 45, Must Have 60 (mismatched with Mangomint).
 - Mangomint service durations changed to match (availability is computed from them): Botox 1 hr → 45 min, Filler 50 min → 1 hr. Laser 45 / Must Have Offer 30 / IPL Face 45 already matched.
+
+## 2026-12-24 — Collab link not sent (fix)
+Cause: Stop Bot scenario "Not a client (pitch, scam, spam)" covers "sponsorships"/pitching, so creator collab requests stopped the bot before rule 7 could send the link.
+- Stop Bot trigger condition: appended "Never for creators, bloggers, influencers or UGC asking to collaborate: they get the collab link (rule 7), not a stop."
+- Prompt rule 8: appended "A creator, blogger, influencer or UGC asking to collaborate is NOT a pitch: always reply with rule 7 and the collab link." Backup key mia-prompt-backup-2026-12-24-before-collab-fix.
