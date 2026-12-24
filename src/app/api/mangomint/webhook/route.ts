@@ -7,6 +7,7 @@ import { wasCanceledByMia } from "@/lib/mangomint/changeVisit";
 import { waitUntil } from "@vercel/functions";
 import { checkMissedBookings } from "@/lib/missedBookings";
 import { onSlotEvent } from "@/lib/mangomint/slotEvents";
+import { flushMetaEvents, onMangomintForMeta } from "@/lib/meta/capi";
 
 // Receives Mangomint webhooks (appointment created/updated/deleted, sale
 // completed), stores them, and forwards the raw event to GoHighLevel.
@@ -95,6 +96,8 @@ export async function POST(req: Request) {
   waitUntil(checkMissedBookings().catch((err) => console.error("[missed-bookings] failed", err)));
   // Late cancellation -> Yeva gets the open slot to refill; no-show -> fee task for Yeva.
   waitUntil(onSlotEvent(event.kind, parsed));
+  // Meta Conversions API: confirmed bookings and completed sales only, no treatment data (queued; sent only when enabled).
+  waitUntil(onMangomintForMeta(event.kind, payload, parsed).then(() => flushMetaEvents()).catch((err) => console.error("[meta-capi] failed", String(err).slice(0, 300))));
 
   // Always 200 so Mangomint doesn't retry endlessly; errors are in the logs.
   return NextResponse.json({ ok: true });

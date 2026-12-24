@@ -91,6 +91,15 @@ export async function getContact(contactId: string) {
   return data.contact;
 }
 
+/** Instagram-scoped user ID and the ad that started the chat, from the contact's attribution (IG DM contacts only). */
+export async function getContactAttribution(contactId: string): Promise<{ igSid: string | null; adId: string | null }> {
+  type Attr = { igSid?: string; adId?: string } | undefined;
+  const data = await ghl<{ contact: { attributionSource?: Attr; lastAttributionSource?: Attr } }>(`/contacts/${contactId}`, { version: "2021-07-28" });
+  const a = data.contact?.attributionSource, l = data.contact?.lastAttributionSource;
+  const ig = a?.igSid || l?.igSid || null;
+  return { igSid: ig && /^\d{6,}$/.test(ig) ? ig : null, adId: a?.adId || l?.adId || null };
+}
+
 export async function createTask(contactId: string, task: { title: string; body: string; dueDate: string; assignedTo?: string }) {
   return ghl<{ task: { id: string } }>(`/contacts/${contactId}/tasks`, {
     method: "POST",
