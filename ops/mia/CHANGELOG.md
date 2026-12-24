@@ -117,7 +117,7 @@ Code (needs deploy):
 
 ## 2026-12-23 — Meta Conversions API (Instagram DM ads), built but OFF
 - Kami dataset 958339362247309 (kamiaesthetics.com): "Health & wellness - other", Core setup only (strips custom params/URL parts; standard events not blocked). Category review requested Dec 23.
-- New src/lib/meta/capi.ts: queues "Schedule" (Mangomint appointment created/confirmed) and "Purchase" (sale completed, with amount) by client phone → GHL contact → attributionSource.igSid. Payload = ig_account_id + ig_sid + time (+ amount for Purchase). No treatment/service/staff/form data, by construction (tested).
+- New src/lib/meta/capi.ts: queues "LeadSubmitted" (Mangomint appointment created/confirmed) and "Purchase" (sale completed, with amount) by client phone → GHL contact → attributionSource.igSid. Payload = ig_account_id + ig_sid + time (+ amount for Purchase). No treatment/service/staff/form data, by construction (tested).
 - Table meta_events (also stores ad_id for the ad-to-booking report). Flushed from the Mangomint webhook and the express cron. Events older than ~7 days marked expired.
 - Sends only when META_CAPI_ENABLED=true AND META_CAPI_TOKEN, META_DATASET_ID, META_IG_ACCOUNT_ID are set (Lev adds in Vercel). Optional META_CAPI_TEST_CODE for Events Manager test mode.
 - /api/express/stats now includes metaCapi counts.

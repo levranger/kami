@@ -1,7 +1,8 @@
 // Meta Conversions API for Instagram DM ads (business messaging).
 //
 // What is sent, and nothing else:
-//   - "Schedule" when a client's appointment is confirmed in Mangomint
+//   - "LeadSubmitted" when a client's appointment is confirmed in Mangomint (business messaging only
+//     supports LeadSubmitted and Purchase)
 //   - "Purchase" with the dollar amount when a sale is completed
 // Each event carries only Kami's Instagram account ID, the client's Instagram-scoped
 // user ID (from the GHL contact), the time, and for Purchase the amount.
@@ -18,7 +19,7 @@ import { findContactByPhone, getContactAttribution } from "@/lib/ghl/client";
 const GRAPH = `https://graph.facebook.com/${process.env.META_GRAPH_VERSION ?? "v21.0"}`;
 const MAX_AGE_S = 7 * 24 * 3600 - 3600; // stay safely inside Meta's 7-day window
 
-export type CapiEventName = "Schedule" | "Purchase";
+export type CapiEventName = "LeadSubmitted" | "Purchase";
 
 export function capiEnabled() {
   return process.env.META_CAPI_ENABLED === "true" && !!process.env.META_CAPI_TOKEN && !!process.env.META_DATASET_ID && !!process.env.META_IG_ACCOUNT_ID;
@@ -132,7 +133,7 @@ export async function metaEventStats(days = 7) {
 export async function onMangomintForMeta(kind: string, payload: unknown, p: { appointmentId: string | null; phoneDigits: string; total: string | null }) {
   const root = (payload && typeof payload === "object" ? payload : {}) as Record<string, unknown>;
   if (kind === "booked" && p.appointmentId) {
-    await queueEvent({ eventId: `sched-${p.appointmentId}`, eventName: "Schedule", eventTime: new Date(), phoneDigits: p.phoneDigits });
+    await queueEvent({ eventId: `sched-${p.appointmentId}`, eventName: "LeadSubmitted", eventTime: new Date(), phoneDigits: p.phoneDigits });
   } else if (kind === "sale_completed") {
     const sale = (root.sale && typeof root.sale === "object" ? root.sale : {}) as Record<string, unknown>;
     const saleId = sale.id ?? root.saleId ?? p.appointmentId;

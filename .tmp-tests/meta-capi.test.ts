@@ -12,8 +12,8 @@ describe("Meta CAPI payload", () => {
       custom_data: { currency: "USD", value: 399 },
     });
   });
-  it("Schedule has no custom data at all", () => {
-    const e = buildEvent({ ...base, eventId: "sched-9", eventName: "Schedule", value: 500 });
+  it("LeadSubmitted has no custom data at all", () => {
+    const e = buildEvent({ ...base, eventId: "sched-9", eventName: "LeadSubmitted", value: 500 });
     expect(e.custom_data).toBeUndefined();
     expect(JSON.stringify(e)).not.toMatch(/botox|filler|laser|service|treatment/i);
   });
