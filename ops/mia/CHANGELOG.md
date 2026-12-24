@@ -122,3 +122,7 @@ Code (needs deploy):
 - Sends only when META_CAPI_ENABLED=true AND META_CAPI_TOKEN, META_DATASET_ID, META_IG_ACCOUNT_ID are set (Lev adds in Vercel). Optional META_CAPI_TEST_CODE for Events Manager test mode.
 - /api/express/stats now includes metaCapi counts.
 - Rollback: unset META_CAPI_ENABLED.
+
+## 2026-12-24 — Visit lengths (Lev)
+- Server (src/lib/mangomint/visitLength.ts): Botox(42) 45, Filler(46) 60, Laser hair removal(53) 45, Must Have(57/58) 30 are FIXED (override Mia's durationMins); IPL(47–51) at least 45. Was: Botox 30, Filler 45, Must Have 60 (mismatched with Mangomint).
+- Mangomint service durations changed to match (availability is computed from them): Botox 1 hr → 45 min, Filler 50 min → 1 hr. Laser 45 / Must Have Offer 30 / IPL Face 45 already matched.

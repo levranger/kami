@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { visitLength } from "@/lib/mangomint/visitLength";
 import { createExpressBooking, checkConnection } from "@/lib/mangomint/staffApi";
 import { createTask } from "@/lib/ghl/client";
 import { trackExpressBooking, trackConfirmedBooking, sweepUnconfirmed, listTracked } from "@/lib/mangomint/expressPending";
@@ -16,8 +17,6 @@ export const dynamic = "force-dynamic";
 
 const YEVA_USER_ID = process.env.MORNING_BRIEF_ASSIGNEE ?? "NHvoFD7uCvjGoEiAUrQI";
 
-// Default lengths when Mia doesn't send one (minutes). Laser 45 matches Mangomint.
-const DEFAULT_DURATION: Record<number, number> = { 42: 30, 43: 30, 46: 45, 53: 45, 58: 60, 82: 45 };
 const SERVICE_NAME: Record<number, string> = { 42: "Botox", 43: "Daxxify", 44: "New Patient Consultation", 45: "Laser Consultation", 46: "Filler", 53: "Laser hair removal", 58: "Must Have", 82: "All You Need $120" };
 
 type Body = {
@@ -79,7 +78,7 @@ export async function POST(req: Request) {
   const phone = String(b.phone ?? "");
   const date = String(b.date ?? "");
   const time = String(b.time ?? "");
-  const durationMins = Number(b.durationMins) || DEFAULT_DURATION[serviceId] || 30;
+  const durationMins = visitLength(serviceId, b.durationMins);
   const valid = firstName && phone.replace(/\D/g, "").length >= 10 && serviceId && staffId && /^\d{4}-\d{2}-\d{2}$/.test(date) && /^\d{2}:\d{2}$/.test(time);
 
   const summary = `${firstName} ${lastName}`.trim() + `, ${phone}, ${SERVICE_NAME[serviceId] ?? `service ${serviceId}`}, ${date} ${time}, staff ${staffId}`;
